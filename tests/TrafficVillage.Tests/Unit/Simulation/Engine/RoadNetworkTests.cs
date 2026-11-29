@@ -6,13 +6,10 @@ namespace TrafficVillage.Tests.Simulation.Engine;
 public class RoadNetworkTests
 {
     [Fact]
-    public void Stub_factories_throw_not_implemented()
+    public void GenerateRandom_creates_requested_number_of_nodes()
     {
-        // shortcut: factory stubs throw NotImplementedException, replace with node/edge assertions once implemented
-        var generate = () => RoadNetwork.GenerateRandom(4);
-        var fromMap = () => RoadNetwork.FromMap();
+        var network = RoadNetwork.GenerateRandom(20, seed: 42);
 
-        generate.Should().Throw<NotImplementedException>();
-        fromMap.Should().Throw<NotImplementedException>();
+        network.Nodes.Should().HaveCount(20);
     }
 }
