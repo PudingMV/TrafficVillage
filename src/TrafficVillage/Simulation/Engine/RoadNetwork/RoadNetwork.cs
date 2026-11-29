@@ -25,7 +25,7 @@ public sealed class RoadNetwork : IRoadNetwork
 
     public static RoadNetwork FromNodes(IReadOnlyList<Node> nodes) => new(nodes);
 
-    
+
     public static RoadNetwork GenerateRandom(int numberOfNodes, int? seed = null, double extraEdgeProbability = 0.3, int minRoadLength = 5, int maxRoadLength = 20)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numberOfNodes, 3);

@@ -19,7 +19,7 @@ public sealed class RoutePlanner : IRoutePlanner
         var parents = new Dictionary<NodeId, EdgeId>();
         var queue = new PriorityQueue<NodeId, long>();
 
-        if (_network.GetNodeById(origin) is null || _network.GetNodeById(destination) is null) 
+        if (_network.GetNodeById(origin) is null || _network.GetNodeById(destination) is null)
             return [];
 
         distances[origin] = 0;
