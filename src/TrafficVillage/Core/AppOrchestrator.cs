@@ -3,7 +3,6 @@ using TrafficVillage.Model;
 using TrafficVillage.Simulation;
 using TrafficVillage.Simulation.Controllers;
 using TrafficVillage.Simulation.Engine.RoadNetwork;
-using TrafficVillage.Simulation.Controllers;
 
 namespace TrafficVillage.Core;
 
@@ -55,10 +54,6 @@ public sealed class AppOrchestrator
     {
         var network = RoadNetwork.FromNodes([]);
         var routes = new RoutePlanner();
-        /* for testing
-        var controllers = network.Intersections.ToDictionary(
-            intersection => intersection.Id,
-            ITrafficController (intersection) => new SimpleTimerController(intersection));*/
 
         return new AppOrchestrator(
             new SimulationManager(),
@@ -104,14 +99,20 @@ public sealed class AppOrchestrator
             DurationSeconds: options.DurationSeconds
         );
 
+        var network = RoadNetwork.FromNodes([]);
+
+        var routes = new RoutePlanner();
+
         var demand = DemandProfile.Empty;
 
-        var controllers = new Dictionary<NodeId, ITrafficController>();
+        var controllers = CreateControllers(options.ControllerName, network);
 
         var metrics = new StandardMetricsCollector(config.TickDurationSeconds);
 
         return new AppOrchestrator(
             new SimulationManager(),
+            network,
+            routes,
             demand,
             controllers,
             metrics,
@@ -119,12 +120,19 @@ public sealed class AppOrchestrator
         );
     }
 
-    private static NoOpController CreateController(string name) =>
-        name.ToLowerInvariant() switch
+    private static IReadOnlyDictionary<NodeId, ITrafficController> CreateControllers(
+        string name,
+        IRoadNetwork network)
+    {
+        return name.ToLowerInvariant() switch
         {
-            "noop" => new NoOpController(),
+            "noop" => network.Intersections.ToDictionary(intersection => intersection.Id,
+                ITrafficController (_) => new NoOpController()),
+            "simpletimer" => network.Intersections.ToDictionary(intersection => intersection.Id,
+                ITrafficController (intersection) => new SimpleTimerController(intersection)),
             _ => throw new ArgumentException($"Unknown controller: {name}", nameof(name))
         };
+    }
 
     public SimulationResult Run() =>
         _simulation.Run(_network, _routes, _demand, _controllers, _metrics, _config);
