@@ -151,7 +151,7 @@ public interface IDemandLoader
 2. Build read-only `NetworkState` snapshot
 3. For each intersection: `controller.Decide(state, intersectionId)`
 4. Safety layer validates action
-5. Apply phase transitions (Green → Yellow → AllRed → Green)
+5. Apply phase transitions (Green → Red → Green)
 6. Move / queue vehicles
 7. `metrics.OnTick(state)`
 8. Repeat until duration reached
@@ -159,7 +159,7 @@ public interface IDemandLoader
 ## Phase state machine (mandatory)
 
 ```
-Green → Yellow → AllRed → Green
+Green → Red → Green
 ```
 
 **Invariants:**

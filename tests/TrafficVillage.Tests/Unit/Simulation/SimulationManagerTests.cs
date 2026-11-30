@@ -2,18 +2,38 @@ using FluentAssertions;
 using TrafficVillage.Metrics;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation;
+using TrafficVillage.Simulation.Controllers;
 using TrafficVillage.Tests.Fakes;
 
 namespace TrafficVillage.Tests.Simulation;
 
 public class SimulationManagerTests
 {
+    private sealed class RecordingMetricsCollector : IMetricsCollector
+    {
+        public List<NetworkState> Snapshots { get; } = [];
+        public List<IVehicle> ExitedVehicles { get; } = [];
+
+        public void OnTick(NetworkState state) => Snapshots.Add(state);
+
+        public void OnVehicleExited(IVehicle vehicle) => ExitedVehicles.Add(vehicle);
+
+        public SimulationMetrics Finalize() =>
+            new(
+                AverageWaitTimeSeconds: ExitedVehicles.Count > 0 ? ExitedVehicles.Average(v => v.WaitTime) : 0,
+                P95WaitTimeSeconds: 0,
+                MaxQueueLength: Snapshots.SelectMany(s => s.Intersections.Values)
+                    .SelectMany(i => i.QueueLengths.Values)
+                    .DefaultIfEmpty(0)
+                    .Max(),
+                TotalVehiclesExited: ExitedVehicles.Count,
+                ThroughputPerHour: 0,
+                AverageStopCount: 0);
+    }
+
     private static SimulationResult Run(SimulationConfig config)
     {
-        var fake = new FakeFourWay();
         return new SimulationManager().Run(
-            fake,
-            fake,
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
@@ -45,5 +65,72 @@ public class SimulationManagerTests
         var act = () => Run(new SimulationConfig(42, 1.0, -10.0));
 
         act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void Run_on_FakeFourWay_spawns_queues_discharges_and_exits_vehicles()
+    {
+        var network = new FakeFourWay(edgeLengthTicks: 5);
+        var metrics = new RecordingMetricsCollector();
+        var manager = new SimulationManager(network, network);
+        var config = new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 600.0);
+
+        var result = manager.Run(
+            FakeFourWay.MorningRush,
+            new Dictionary<NodeId, ITrafficController>(),
+            metrics,
+            config);
+
+        result.Metrics.TotalVehiclesExited.Should().BeGreaterThan(0);
+        result.Metrics.MaxQueueLength.Should().BeGreaterThan(0);
+        metrics.ExitedVehicles.Should().OnlyContain(v => v.State == VehicleState.Finished);
+        metrics.ExitedVehicles.Should().Contain(v => v.WaitTime > 0);
+        metrics.Snapshots.Should().HaveCount(600);
+    }
+
+    [Fact]
+    public void Run_on_FakeFourWay_is_deterministic_for_same_seed()
+    {
+        var network = new FakeFourWay(edgeLengthTicks: 5);
+        var config = new SimulationConfig(Seed: 99, TickDurationSeconds: 1.0, DurationSeconds: 300.0);
+        var metricsA = new RecordingMetricsCollector();
+        var metricsB = new RecordingMetricsCollector();
+
+        new SimulationManager(network, network).Run(
+            FakeFourWay.MorningRush,
+            new Dictionary<NodeId, ITrafficController>(),
+            metricsA,
+            config);
+
+        new SimulationManager(network, network).Run(
+            FakeFourWay.MorningRush,
+            new Dictionary<NodeId, ITrafficController>(),
+            metricsB,
+            config);
+
+        metricsA.ExitedVehicles.Select(v => (v.Id, v.RouteTime, v.WaitTime))
+            .Should().Equal(metricsB.ExitedVehicles.Select(v => (v.Id, v.RouteTime, v.WaitTime)));
+        metricsA.Snapshots.Last().Intersections[FakeFourWay.A].CurrentPhase
+            .Should().Be(metricsB.Snapshots.Last().Intersections[FakeFourWay.A].CurrentPhase);
+    }
+
+    [Fact]
+    public void Run_applies_controller_phase_requests()
+    {
+        var network = new FakeFourWay(edgeLengthTicks: 5);
+        var metrics = new RecordingMetricsCollector();
+        var controllers = new Dictionary<NodeId, ITrafficController>
+        {
+            [FakeFourWay.A] = new SimpleTimerController(network, trafficLightDuration: 10.0)
+        };
+
+        new SimulationManager(network, network).Run(
+            DemandProfile.Empty,
+            controllers,
+            metrics,
+            new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 15.0));
+
+        metrics.Snapshots[10].Intersections[FakeFourWay.A].CurrentPhase
+            .Should().Be(FakeFourWay.EastWest);
     }
 }
