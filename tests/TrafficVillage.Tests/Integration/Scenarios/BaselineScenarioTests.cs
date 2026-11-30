@@ -58,4 +58,24 @@ public class BaselineScenarioTests
             File.Delete(tempMap);
         }
     }
+
+    [Fact]
+    public void CreateFromOptions_with_noop_controller_runs_without_error()
+    {
+        var options = new CliOptions(
+            MapPath: null,
+            DemandPath: null,
+            ControllerName: "noop",
+            Seed: 42,
+            TickDurationSeconds: 1.0,
+            DurationSeconds: 100.0,
+            OutputCsvPath: null);
+
+        var result = AppOrchestrator.CreateFromOptions(options).Run();
+
+        result.DurationSeconds.Should().Be(100.0);
+        result.Seed.Should().Be(42);
+        result.Metrics.TotalVehiclesExited.Should().BeGreaterThanOrEqualTo(0);
+        result.Metrics.MaxQueueLength.Should().BeGreaterThanOrEqualTo(0);
+    }
 }
