@@ -67,7 +67,7 @@ public class SimpleTimerControllerTests
     {
         var fake = new FakeFourWay();
         var controller = new SimpleTimerController(fake, trafficLightDuration: 10.0);
-        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Yellow, timeInPhaseSeconds: 15.0);
+        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Red, timeInPhaseSeconds: 15.0);
 
         var request = controller.Decide(state, FakeFourWay.A);
 

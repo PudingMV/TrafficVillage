@@ -13,9 +13,7 @@ public class InvariantTests
     {
         var fake = new FakeFourWay();
 
-        var result = new SimulationManager().Run(
-            fake,
-            fake,
+        var result = new SimulationManager(fake, fake).Run(
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),

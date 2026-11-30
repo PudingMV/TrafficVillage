@@ -11,9 +11,7 @@ public class SimulationManagerTests
     private static SimulationResult Run(SimulationConfig config)
     {
         var fake = new FakeFourWay();
-        return new SimulationManager().Run(
-            fake,
-            fake,
+        return new SimulationManager(fake, fake).Run(
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),

@@ -2,7 +2,6 @@ using TrafficVillage.Metrics;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation;
 using TrafficVillage.Simulation.Controllers;
-using TrafficVillage.Simulation.Engine.RoadNetwork;
 
 namespace TrafficVillage.Core;
 
@@ -25,8 +24,6 @@ public sealed record CliOptions(
 public sealed class AppOrchestrator
 {
     private readonly ISimulationManager _simulation;
-    private readonly IRoadNetwork _network;
-    private readonly IRoutePlanner _routes;
     private readonly DemandProfile _demand;
     private readonly IReadOnlyDictionary<NodeId, ITrafficController> _controllers;
     private readonly IMetricsCollector _metrics;
@@ -34,16 +31,12 @@ public sealed class AppOrchestrator
 
     public AppOrchestrator(
         ISimulationManager simulation,
-        IRoadNetwork network,
-        IRoutePlanner routes,
         DemandProfile demand,
         IReadOnlyDictionary<NodeId, ITrafficController> controllers,
         IMetricsCollector metrics,
         SimulationConfig config)
     {
         _simulation = simulation;
-        _network = network;
-        _routes = routes;
         _demand = demand;
         _controllers = controllers;
         _metrics = metrics;
@@ -52,13 +45,8 @@ public sealed class AppOrchestrator
 
     public static AppOrchestrator CreateDefault()
     {
-        var network = RoadNetwork.FromNodes([]);
-        var routes = new RoutePlanner();
-
         return new AppOrchestrator(
             new SimulationManager(),
-            network,
-            routes,
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(), // controllers
             new NullMetricsCollector(),
@@ -99,20 +87,16 @@ public sealed class AppOrchestrator
             DurationSeconds: options.DurationSeconds
         );
 
-        var network = RoadNetwork.FromNodes([]);
-
-        var routes = new RoutePlanner();
+        var simulation = new SimulationManager();
 
         var demand = DemandProfile.Empty;
 
-        var controllers = CreateControllers(options.ControllerName, network);
+        var controllers = CreateControllers(options.ControllerName, simulation.Network);
 
         var metrics = new StandardMetricsCollector(config.TickDurationSeconds);
 
         return new AppOrchestrator(
-            new SimulationManager(),
-            network,
-            routes,
+            simulation,
             demand,
             controllers,
             metrics,
@@ -120,7 +104,7 @@ public sealed class AppOrchestrator
         );
     }
 
-    private static IReadOnlyDictionary<NodeId, ITrafficController> CreateControllers(
+    private static Dictionary<NodeId, ITrafficController> CreateControllers(
         string name,
         IRoadNetwork network)
     {
@@ -135,5 +119,5 @@ public sealed class AppOrchestrator
     }
 
     public SimulationResult Run() =>
-        _simulation.Run(_network, _routes, _demand, _controllers, _metrics, _config);
+        _simulation.Run(_demand, _controllers, _metrics, _config);
 }

@@ -40,12 +40,12 @@ Model → (nothing)
 ```csharp
 public interface ITrafficController
 {
-    ControllerAction Decide(NetworkState state, NodeId intersectionId);
+    ControllerRequest Decide(NetworkState state, NodeId intersectionId);
 }
 ```
 
 - Receives **read-only** `NetworkState` snapshots
-- Returns `KeepPhase`, `RequestSwitch`, or `ExtendGreen`
+- Returns `ControllerRequest(PhaseId DesiredPhase)` targeting a phase defined in `IntersectionDefinition.Phases` (returning `CurrentPhase` holds the active phase)
 - Never mutates vehicles or intersection state directly
 
 ### IMetricsCollector
@@ -67,9 +67,9 @@ public interface IMetricsCollector
 ```csharp
 public interface ISimulationManager
 {
+    IRoadNetwork Network { get; }
+
     SimulationResult Run(
-        IRoadNetwork network,
-        IRoutePlanner routes,
         DemandProfile demand,
         IReadOnlyDictionary<NodeId, ITrafficController> controllers,
         IMetricsCollector metrics,
@@ -77,7 +77,7 @@ public interface ISimulationManager
 }
 ```
 
-Single integration anchor for the simulation engine.
+Single integration anchor for the simulation engine, owns `IRoadNetwork` and `IRoutePlanner`.
 
 ### IRoadNetwork / IRoutePlanner
 
@@ -87,7 +87,7 @@ public interface IRoadNetwork
     INode? GetNodeById(NodeId id);
     Edge? GetEdgeByRelatedNodeIds(NodeId source, NodeId destination);
     IReadOnlyCollection<IntersectionDefinition> Intersections { get; }
-    bool TryGetIntersection(NodeId id, out IntersectionDefinition? intersection);
+    bool TryGetIntersection(NodeId id, [MaybeNullWhen(false)] out IntersectionDefinition intersection);
 }
 
 public interface IRoutePlanner
@@ -129,7 +129,7 @@ public interface IDemandLoader
 
 ## Test fakes
 
-`tests/TrafficVillage.Tests/Fakes/FakeFourWay` implements `IRoadNetwork` and `IRoutePlanner` for one four-way junction with four hand-written phases. Use it in tests until real maps load.
+`tests/TrafficVillage.Tests/Fakes/FakeFourWay` implements `IRoadNetwork` and `IRoutePlanner` for one four-way junction with four hand-written phases. Pass it to `new SimulationManager(fake, fake)` in tests until real maps load.
 
 ## Immutable state records
 
@@ -151,7 +151,7 @@ public interface IDemandLoader
 2. Build read-only `NetworkState` snapshot
 3. For each intersection: `controller.Decide(state, intersectionId)`
 4. Safety layer validates action
-5. Apply phase transitions (Green → Yellow → AllRed → Green)
+5. Apply phase transitions (Green → Red → Green)
 6. Move / queue vehicles
 7. `metrics.OnTick(state)`
 8. Repeat until duration reached
@@ -159,7 +159,7 @@ public interface IDemandLoader
 ## Phase state machine (mandatory)
 
 ```
-Green → Yellow → AllRed → Green
+Green → Red → Green
 ```
 
 **Invariants:**

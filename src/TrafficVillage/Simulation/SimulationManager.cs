@@ -1,4 +1,5 @@
 using TrafficVillage.Model;
+using TrafficVillage.Simulation.Engine.RoadNetwork;
 
 namespace TrafficVillage.Simulation;
 
@@ -7,8 +8,24 @@ namespace TrafficVillage.Simulation;
 /// </summary>
 public sealed class SimulationManager : ISimulationManager
 {
+    private readonly IRoadNetwork _network;
+    private readonly IRoutePlanner _routes;
+
+    public IRoadNetwork Network => _network;
+
+    public SimulationManager()
+        : this(RoadNetwork.FromNodes([]), new RoutePlanner())
+    {
+    }
+
+    public SimulationManager(IRoadNetwork network, IRoutePlanner routes)
+    {
+        _network = network ?? throw new ArgumentNullException(nameof(network));
+        _routes = routes ?? throw new ArgumentNullException(nameof(routes));
+    }
+
     // Possible implementation:
-    // 1. Before the loop, initialize a config.Seed, a SignalState instance for network.Intersections,
+    // 1. Before the loop, initialize a config.Seed, a SignalState instance for _network.Intersections,
     //    and separate FIFO queues for each MovementId.
     // 2. On each tick, spawn new vehicles based on demand and routes, then build the current
     //    NetworkState snapshot.
@@ -17,8 +34,6 @@ public sealed class SimulationManager : ISimulationManager
     // 4. Update vehicle positions on edges and in queues (calling metrics.OnVehicleExited upon
     //    reaching the destination) before passing the snapshot to metrics.OnTick.
     public SimulationResult Run(
-        IRoadNetwork network,
-        IRoutePlanner routes,
         DemandProfile demand,
         IReadOnlyDictionary<NodeId, ITrafficController> controllers,
         IMetricsCollector metrics,
