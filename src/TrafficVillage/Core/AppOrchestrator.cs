@@ -53,7 +53,7 @@ public sealed class AppOrchestrator
     public static AppOrchestrator CreateDefault()
     {
         var network = RoadNetwork.FromNodes([]);
-        var routes = new RoutePlanner();
+        var routes = new RoutePlanner(network);
 
         return new AppOrchestrator(
             new SimulationManager(),
@@ -101,7 +101,7 @@ public sealed class AppOrchestrator
 
         var network = RoadNetwork.FromNodes([]);
 
-        var routes = new RoutePlanner();
+        var routes = new RoutePlanner(network);
 
         var demand = DemandProfile.Empty;
 
