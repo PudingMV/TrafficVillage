@@ -40,12 +40,12 @@ Model → (nothing)
 ```csharp
 public interface ITrafficController
 {
-    ControllerAction Decide(NetworkState state, NodeId intersectionId);
+    ControllerRequest Decide(NetworkState state, NodeId intersectionId);
 }
 ```
 
 - Receives **read-only** `NetworkState` snapshots
-- Returns `KeepPhase`, `RequestSwitch`, or `ExtendGreen`
+- Returns `ControllerRequest` with target `PhaseId`
 - Never mutates vehicles or intersection state directly
 
 ### IMetricsCollector
@@ -54,7 +54,7 @@ public interface ITrafficController
 public interface IMetricsCollector
 {
     void OnTick(NetworkState state);
-    void OnVehicleExited(Vehicle vehicle);
+    void OnVehicleExited(IVehicle vehicle);
     SimulationMetrics Finalize();
 }
 ```
@@ -68,8 +68,6 @@ public interface IMetricsCollector
 public interface ISimulationManager
 {
     SimulationResult Run(
-        IRoadNetwork network,
-        IRoutePlanner routes,
         DemandProfile demand,
         IReadOnlyDictionary<NodeId, ITrafficController> controllers,
         IMetricsCollector metrics,
@@ -77,7 +75,7 @@ public interface ISimulationManager
 }
 ```
 
-Single integration anchor for the simulation engine.
+Single integration anchor for the simulation engine (`SimulationManager` owns `IRoadNetwork` and `IRoutePlanner`).
 
 ### IRoadNetwork / IRoutePlanner
 
@@ -138,10 +136,10 @@ public interface IDemandLoader
 | `NetworkState` | Full snapshot at a point in time |
 | `IntersectionState` | Live phase and queue length per movement |
 | `IntersectionDefinition` | Static movements and legal phases of one junction |
-| `Vehicle` | Origin, destination, route, position, wait time, stop count |
+| `IVehicle` | Origin, destination, route, state, wait time |
 | `DemandProfile` | Origin-destination spawn rates |
 | `SimulationConfig` | Seed, tick length, duration |
-| `ControllerAction` | What a controller wants to do |
+| `ControllerRequest` | Target `PhaseId` requested by a controller |
 | `SimulationResult` | Final output of a run |
 | `SimulationMetrics` | Average wait, P95, throughput, etc. |
 

@@ -2,7 +2,6 @@ using TrafficVillage.Metrics;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation;
 using TrafficVillage.Simulation.Controllers;
-using TrafficVillage.Simulation.Engine.RoadNetwork;
 
 namespace TrafficVillage.Core;
 
@@ -86,18 +85,16 @@ public sealed class AppOrchestrator
             DurationSeconds: options.DurationSeconds
         );
 
-        var network = RoadNetwork.FromNodes([]);
-
-        var routes = new RoutePlanner(network);
+        var simulation = new SimulationManager();
 
         var demand = DemandProfile.Empty;
 
-        var controllers = CreateControllers(options.ControllerName, network);
+        var controllers = CreateControllers(options.ControllerName, simulation.Network);
 
         var metrics = new StandardMetricsCollector(config.TickDurationSeconds);
 
         return new AppOrchestrator(
-            new SimulationManager(network, routes),
+            simulation,
             demand,
             controllers,
             metrics,
@@ -107,7 +104,7 @@ public sealed class AppOrchestrator
 
     private static Dictionary<NodeId, ITrafficController> CreateControllers(
         string name,
-        RoadNetwork network)
+        IRoadNetwork network)
     {
         return name.ToLowerInvariant() switch
         {

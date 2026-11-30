@@ -162,9 +162,15 @@ public sealed class RoadNetwork : IRoadNetwork
         return FromNodes(nodes);
     }
 
-    public static RoadNetwork FromMap()
+    public static RoadNetwork FromDto(RoadNetworkDto dto)
     {
-        // todo Eryk: parse the map, then return FromNodes(nodes)
+        // todo Eryk: parse the loaded map (dto) return RoadNetwork ready to use
+        throw new NotImplementedException();
+    }
+
+    public RoadNetworkDto ToDto()
+    {
+        // todo Eryk: pack RoadNetwork into serializable RoadNetworkDto
         throw new NotImplementedException();
     }
 

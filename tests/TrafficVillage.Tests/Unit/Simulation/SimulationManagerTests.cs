@@ -72,7 +72,7 @@ public class SimulationManagerTests
     {
         var network = new FakeFourWay(edgeLengthTicks: 5);
         var metrics = new RecordingMetricsCollector();
-        var manager = new SimulationManager(network, network);
+        var manager = new SimulationManager(network);
         var config = new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 600.0);
 
         var result = manager.Run(
@@ -81,6 +81,7 @@ public class SimulationManagerTests
             metrics,
             config);
 
+        manager.Network.Should().BeSameAs(network);
         result.Metrics.TotalVehiclesExited.Should().BeGreaterThan(0);
         result.Metrics.MaxQueueLength.Should().BeGreaterThan(0);
         metrics.ExitedVehicles.Should().OnlyContain(v => v.State == VehicleState.Finished);
@@ -96,13 +97,13 @@ public class SimulationManagerTests
         var metricsA = new RecordingMetricsCollector();
         var metricsB = new RecordingMetricsCollector();
 
-        new SimulationManager(network, network).Run(
+        new SimulationManager(network).Run(
             FakeFourWay.MorningRush,
             new Dictionary<NodeId, ITrafficController>(),
             metricsA,
             config);
 
-        new SimulationManager(network, network).Run(
+        new SimulationManager(network).Run(
             FakeFourWay.MorningRush,
             new Dictionary<NodeId, ITrafficController>(),
             metricsB,
@@ -124,7 +125,7 @@ public class SimulationManagerTests
             [FakeFourWay.A] = new SimpleTimerController(network, trafficLightDuration: 10.0)
         };
 
-        new SimulationManager(network, network).Run(
+        new SimulationManager(network).Run(
             DemandProfile.Empty,
             controllers,
             metrics,

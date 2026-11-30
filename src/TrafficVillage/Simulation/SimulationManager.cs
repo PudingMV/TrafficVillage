@@ -1,4 +1,5 @@
 using TrafficVillage.Model;
+using TrafficVillage.Simulation.Engine.RoadNetwork;
 using TrafficVillage.Simulation.Engine.Traffic;
 
 namespace TrafficVillage.Simulation;
@@ -8,19 +9,21 @@ namespace TrafficVillage.Simulation;
 /// </summary>
 public sealed class SimulationManager : ISimulationManager
 {
-    private readonly IRoadNetwork? _network;
-    private readonly IRoutePlanner? _routes;
+    private readonly IRoadNetwork _network;
+    private readonly IRoutePlanner _routes;
+
+    public IRoadNetwork Network => _network;
 
     public SimulationManager()
+        : this(RoadNetwork.FromNodes([]))
     {
     }
 
-    public SimulationManager(IRoadNetwork network, IRoutePlanner routes)
+    public SimulationManager(IRoadNetwork network)
     {
         ArgumentNullException.ThrowIfNull(network);
-        ArgumentNullException.ThrowIfNull(routes);
         _network = network;
-        _routes = routes;
+        _routes = new RoutePlanner(network);
     }
 
     public SimulationResult Run(
@@ -37,26 +40,6 @@ public sealed class SimulationManager : ISimulationManager
         ArgumentOutOfRangeException.ThrowIfNegative(config.DurationSeconds);
 
         var tickCount = (int)(config.DurationSeconds / config.TickDurationSeconds);
-
-        if (_network is null || _routes is null)
-        {
-            for (var tick = 0; tick < tickCount; tick++)
-            {
-                var currentTime = (tick + 1) * config.TickDurationSeconds;
-                var state = new NetworkState(
-                    currentTime,
-                    [],
-                    new Dictionary<NodeId, IntersectionState>());
-
-                metrics.OnTick(state);
-            }
-
-            return new SimulationResult(
-                metrics.Finalize(),
-                config.DurationSeconds,
-                config.Seed);
-        }
-
         var traffic = new TrafficSimulation(_network, _routes, config.Seed);
 
         for (var tick = 0; tick < tickCount; tick++)
