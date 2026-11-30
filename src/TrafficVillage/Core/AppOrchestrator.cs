@@ -1,13 +1,14 @@
+using System.Text.Json;
 using TrafficVillage.Metrics;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation;
 using TrafficVillage.Simulation.Controllers;
+using TrafficVillage.Simulation.Engine.RoadNetwork;
 
 namespace TrafficVillage.Core;
 
 /// <summary>
 /// Composition root — wires modules and runs a simulation scenario end-to-end.
-/// Marek: replace CreateDefault with map/demand loading from CLI arguments.
 /// </summary>
 
 
@@ -60,11 +61,7 @@ public sealed class AppOrchestrator
 
     public static AppOrchestrator CreateFromOptions(CliOptions options)
     {
-
-        if (options.MapPath is not null)
-        {
-            throw new NotImplementedException("Loading custom maps (--map) is not implemented yet.");
-        }
+        ArgumentNullException.ThrowIfNull(options);
 
         if (options.DemandPath is not null)
         {
@@ -78,16 +75,19 @@ public sealed class AppOrchestrator
                 nameof(options));
         }
 
-
         var config = new SimulationConfig(
             Seed: options.Seed,
             TickDurationSeconds: options.TickDurationSeconds,
             DurationSeconds: options.DurationSeconds
         );
 
-        var simulation = new SimulationManager();
+        var network = options.MapPath is not null
+            ? RoadNetwork.FromDto(LoadMapDto(options.MapPath))
+            : RoadNetwork.GenerateRandom(numberOfNodes: 8, seed: options.Seed);
 
-        var demand = DemandProfile.Empty;
+        var simulation = new SimulationManager(network);
+
+        var demand = DemandGenerator.GenerateRandom(network.Nodes.Values, options.Seed);
 
         var controllers = CreateControllers(options.ControllerName, simulation.Network);
 
@@ -100,6 +100,13 @@ public sealed class AppOrchestrator
             metrics,
             config
         );
+    }
+
+    private static RoadNetworkDto LoadMapDto(string path)
+    {
+        var json = File.ReadAllText(path);
+        return JsonSerializer.Deserialize<RoadNetworkDto>(json)
+            ?? throw new InvalidDataException($"Failed to deserialize map from '{path}'.");
     }
 
     private static Dictionary<NodeId, ITrafficController> CreateControllers(
