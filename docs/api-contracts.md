@@ -67,6 +67,8 @@ public interface IMetricsCollector
 ```csharp
 public interface ISimulationManager
 {
+    IRoadNetwork Network { get; }
+
     SimulationResult Run(
         DemandProfile demand,
         IReadOnlyDictionary<NodeId, ITrafficController> controllers,
@@ -85,7 +87,7 @@ public interface IRoadNetwork
     INode? GetNodeById(NodeId id);
     Edge? GetEdgeByRelatedNodeIds(NodeId source, NodeId destination);
     IReadOnlyCollection<IntersectionDefinition> Intersections { get; }
-    bool TryGetIntersection(NodeId id, out IntersectionDefinition? intersection);
+    IntersectionDefinition? GetIntersection(NodeId id);
 }
 
 public interface IRoutePlanner

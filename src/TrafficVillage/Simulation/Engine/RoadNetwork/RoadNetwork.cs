@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation.Engine.RoadNetwork.Intersections;
 
@@ -184,6 +183,6 @@ public sealed class RoadNetwork : IRoadNetwork
         return GetNodeById(source)?.OutgoingEdges.FirstOrDefault(edge => edge.To == destination);
     }
 
-    public bool TryGetIntersection(NodeId id, [MaybeNullWhen(false)] out IntersectionDefinition intersection) =>
-        _intersections.TryGetValue(id, out intersection);
+    public IntersectionDefinition? GetIntersection(NodeId id) =>
+        _intersections.GetValueOrDefault(id);
 }
