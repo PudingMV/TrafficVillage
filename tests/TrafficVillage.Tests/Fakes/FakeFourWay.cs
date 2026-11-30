@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation.Engine.RoadNetwork;
 
@@ -86,11 +85,8 @@ public sealed class FakeFourWay : IRoadNetwork, IRoutePlanner
     public Edge? GetEdgeByRelatedNodeIds(NodeId source, NodeId destination) =>
         _edges.GetValueOrDefault(new EdgeId(source, destination));
 
-    public bool TryGetIntersection(NodeId id, [MaybeNullWhen(false)] out IntersectionDefinition intersection)
-    {
-        intersection = id == A ? Intersection : null;
-        return intersection is not null;
-    }
+    public IntersectionDefinition? GetIntersection(NodeId id) =>
+        id == A ? Intersection : null;
 
     public IReadOnlyList<EdgeId> FindRoute(NodeId origin, NodeId destination)
     {

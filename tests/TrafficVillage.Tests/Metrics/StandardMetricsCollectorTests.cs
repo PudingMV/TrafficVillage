@@ -12,6 +12,7 @@ public class StandardMetricsCollectorTests
         public NodeId Origin => default!;
         public NodeId Destination => default!;
         public IReadOnlyList<Edge> Route => [];
+        public VehicleState State => default;
         public Edge CurrentEdge => default!;
         public int RemainingEdgeTicks => 0;
         public int RouteTime => 0;

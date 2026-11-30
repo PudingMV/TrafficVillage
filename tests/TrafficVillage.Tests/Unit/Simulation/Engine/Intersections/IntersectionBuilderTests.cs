@@ -30,7 +30,8 @@ public class IntersectionBuilderTests
         var order = withOrder ? arms.Select(arm => new NodeId(arm.Id)).ToList() : null;
         nodes.Add(new Node(A, NodeKind.Intersection, aOutgoing, order));
 
-        RoadNetwork.FromNodes(nodes).TryGetIntersection(A, out var intersection).Should().BeTrue();
+        var intersection = RoadNetwork.FromNodes(nodes).GetIntersection(A);
+        intersection.Should().NotBeNull();
         return intersection!;
     }
 
