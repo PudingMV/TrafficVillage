@@ -11,17 +11,17 @@ public class SimpleTimerControllerTests
         FakeFourWay fake,
         PhaseId phase,
         PhaseState phaseState,
-        double timeInPhaseSeconds)
+        int ticksInPhase)
     {
         var junction = fake.InitialState().Intersections[FakeFourWay.A] with
         {
             CurrentPhase = phase,
             PhaseState = phaseState,
-            TimeInPhaseSeconds = timeInPhaseSeconds
+            TicksInPhase = ticksInPhase
         };
 
         return new NetworkState(
-            timeInPhaseSeconds,
+            ticksInPhase,
             [],
             new Dictionary<NodeId, IntersectionState> { [FakeFourWay.A] = junction });
     }
@@ -30,8 +30,8 @@ public class SimpleTimerControllerTests
     public void Decide_holds_current_phase_before_duration_elapses()
     {
         var fake = new FakeFourWay();
-        var controller = new SimpleTimerController(fake, trafficLightDuration: 10.0);
-        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Green, timeInPhaseSeconds: 9.9);
+        var controller = new SimpleTimerController(fake, trafficLightDurationTicks: 10);
+        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Green, ticksInPhase: 9);
 
         var request = controller.Decide(state, FakeFourWay.A);
 
@@ -42,8 +42,8 @@ public class SimpleTimerControllerTests
     public void Decide_advances_to_next_phase_when_duration_elapses()
     {
         var fake = new FakeFourWay();
-        var controller = new SimpleTimerController(fake, trafficLightDuration: 10.0);
-        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Green, timeInPhaseSeconds: 10.0);
+        var controller = new SimpleTimerController(fake, trafficLightDurationTicks: 10);
+        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Green, ticksInPhase: 10);
 
         var request = controller.Decide(state, FakeFourWay.A);
 
@@ -54,8 +54,8 @@ public class SimpleTimerControllerTests
     public void Decide_wraps_around_to_first_phase_after_last_phase_in_cycle()
     {
         var fake = new FakeFourWay();
-        var controller = new SimpleTimerController(fake, trafficLightDuration: 10.0);
-        var state = StateWith(fake, FakeFourWay.EastWestLeft, PhaseState.Green, timeInPhaseSeconds: 10.0);
+        var controller = new SimpleTimerController(fake, trafficLightDurationTicks: 10);
+        var state = StateWith(fake, FakeFourWay.EastWestLeft, PhaseState.Green, ticksInPhase: 10);
 
         var request = controller.Decide(state, FakeFourWay.A);
 
@@ -66,8 +66,8 @@ public class SimpleTimerControllerTests
     public void Decide_holds_current_phase_when_signal_is_not_green()
     {
         var fake = new FakeFourWay();
-        var controller = new SimpleTimerController(fake, trafficLightDuration: 10.0);
-        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Red, timeInPhaseSeconds: 15.0);
+        var controller = new SimpleTimerController(fake, trafficLightDurationTicks: 10);
+        var state = StateWith(fake, FakeFourWay.NorthSouth, PhaseState.Red, ticksInPhase: 15);
 
         var request = controller.Decide(state, FakeFourWay.A);
 
@@ -75,9 +75,9 @@ public class SimpleTimerControllerTests
     }
 
     [Theory]
-    [InlineData(0.0)]
-    [InlineData(-5.0)]
-    public void Constructor_throws_when_duration_is_not_positive(double duration)
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Constructor_throws_when_duration_is_not_positive(int duration)
     {
         var fake = new FakeFourWay();
 

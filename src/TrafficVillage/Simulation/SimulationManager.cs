@@ -37,18 +37,15 @@ public sealed class SimulationManager : ISimulationManager
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(config);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.TickDurationSeconds);
-        ArgumentOutOfRangeException.ThrowIfNegative(config.DurationSeconds);
+        ArgumentOutOfRangeException.ThrowIfNegative(config.DurationTicks);
 
-        var tickCount = (int)(config.DurationSeconds / config.TickDurationSeconds);
         var traffic = new TrafficSimulation(_network, _routes, config.Seed);
 
-        for (var tick = 0; tick < tickCount; tick++)
+        for (var tick = 1; tick <= config.DurationTicks; tick++)
         {
-            var currentTime = (tick + 1) * config.TickDurationSeconds;
-
             traffic.Spawn(demand, config.TickDurationSeconds);
 
-            var preDecisionSnapshot = traffic.BuildSnapshot(currentTime);
+            var preDecisionSnapshot = traffic.BuildSnapshot(tick);
             foreach (var intersection in _network.Intersections)
             {
                 if (controllers.TryGetValue(intersection.Id, out var controller))
@@ -58,19 +55,19 @@ public sealed class SimulationManager : ISimulationManager
                 }
             }
 
-            traffic.Signals.Advance(config.TickDurationSeconds);
+            traffic.Signals.Advance();
 
             foreach (var exited in traffic.Step())
             {
                 metrics.OnVehicleExited(exited);
             }
 
-            metrics.OnTick(traffic.BuildSnapshot(currentTime));
+            metrics.OnTick(traffic.BuildSnapshot(tick));
         }
 
         return new SimulationResult(
             metrics.Finalize(),
-            config.DurationSeconds,
+            config.DurationTicks * config.TickDurationSeconds,
             config.Seed);
     }
 }

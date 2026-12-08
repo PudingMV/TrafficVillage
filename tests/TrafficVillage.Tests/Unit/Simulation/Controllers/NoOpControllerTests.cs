@@ -16,10 +16,10 @@ public class NoOpControllerTests
         {
             CurrentPhase = FakeFourWay.EastWest,
             PhaseState = PhaseState.Green,
-            TimeInPhaseSeconds = 99.0
+            TicksInPhase = 99
         };
         var state = new NetworkState(
-            99.0,
+            99,
             [],
             new Dictionary<NodeId, IntersectionState> { [FakeFourWay.A] = junction });
 

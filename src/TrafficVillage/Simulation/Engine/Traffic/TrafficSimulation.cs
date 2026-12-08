@@ -128,7 +128,7 @@ public sealed class TrafficSimulation
         return exited;
     }
 
-    public NetworkState BuildSnapshot(double currentTimeSeconds)
+    public NetworkState BuildSnapshot(int currentTick)
     {
         var intersections = new Dictionary<NodeId, IntersectionState>(_queues.Count);
 
@@ -138,7 +138,7 @@ public sealed class TrafficSimulation
             intersections[intersectionId] = Signals.Snapshot(intersectionId, queueLengths);
         }
 
-        return new NetworkState(currentTimeSeconds, _vehicles.ToArray(), intersections);
+        return new NetworkState(currentTick, _vehicles.ToArray(), intersections);
     }
 
     private Edge[]? ResolveRoute(NodeId origin, NodeId destination)

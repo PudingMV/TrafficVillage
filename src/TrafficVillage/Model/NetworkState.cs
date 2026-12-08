@@ -1,6 +1,6 @@
 namespace TrafficVillage.Model;
 
 public sealed record NetworkState(
-    double CurrentTimeSeconds,
+    int CurrentTick,
     IReadOnlyList<IVehicle> Vehicles,
     IReadOnlyDictionary<NodeId, IntersectionState> Intersections);

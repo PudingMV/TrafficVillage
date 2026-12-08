@@ -25,7 +25,7 @@ public class DeterminismTests
             ControllerName: "simpletimer",
             Seed: 42,
             TickDurationSeconds: 1.0,
-            DurationSeconds: 100.0,
+            DurationTicks: 100,
             OutputCsvPath: null);
 
         var runA = AppOrchestrator.CreateFromOptions(options).Run();

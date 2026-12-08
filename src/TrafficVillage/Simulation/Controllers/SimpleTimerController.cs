@@ -3,40 +3,32 @@ using TrafficVillage.Model;
 namespace TrafficVillage.Simulation.Controllers;
 
 /// <summary>
-/// Simple timer based traffic controller. Changes phase every <c>trafficLightDuration</c> seconds.
+/// Simple timer based traffic controller. Changes phase every <c>trafficLightDurationTicks</c> ticks.
 /// </summary>
 // Potential ways to update:
 // - implement handling of recurring Phases like [P1, P2, P1, P3]
 public sealed class SimpleTimerController : ITrafficController
 {
-    private readonly double _trafficLightDuration;
+    private readonly int _trafficLightDurationTicks;
     private readonly Dictionary<NodeId, IReadOnlyList<PhaseId>> _cyclesByIntersection;
 
-    public SimpleTimerController(IntersectionDefinition intersection, double trafficLightDuration = 10.0)
-        : this([intersection], trafficLightDuration) { }
+    public SimpleTimerController(IntersectionDefinition intersection, int trafficLightDurationTicks = 10)
+        : this([intersection], trafficLightDurationTicks) { }
 
-    public SimpleTimerController(IRoadNetwork network, double trafficLightDuration = 10.0)
+    public SimpleTimerController(IRoadNetwork network, int trafficLightDurationTicks = 10)
         : this(
             (network ?? throw new ArgumentNullException(nameof(network))).Intersections,
-            trafficLightDuration)
+            trafficLightDurationTicks)
     { }
 
     public SimpleTimerController(
         IEnumerable<IntersectionDefinition> intersections,
-        double trafficLightDuration = 10.0)
+        int trafficLightDurationTicks = 10)
     {
         ArgumentNullException.ThrowIfNull(intersections);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(trafficLightDurationTicks);
 
-        if (trafficLightDuration <= 0 ||
-            double.IsNaN(trafficLightDuration) ||
-            double.IsInfinity(trafficLightDuration))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(trafficLightDuration),
-                "Duration must be a finite positive number.");
-        }
-
-        _trafficLightDuration = trafficLightDuration;
+        _trafficLightDurationTicks = trafficLightDurationTicks;
         _cyclesByIntersection = new Dictionary<NodeId, IReadOnlyList<PhaseId>>();
 
         // Checks if intersection is well-defined and cache phase cycle
@@ -87,7 +79,7 @@ public sealed class SimpleTimerController : ITrafficController
 
         // Hold the active phase when not Green or until duration elapses.
         if (intersection.PhaseState != PhaseState.Green ||
-            intersection.TimeInPhaseSeconds < _trafficLightDuration)
+            intersection.TicksInPhase < _trafficLightDurationTicks)
         {
             return new ControllerRequest(intersection.CurrentPhase);
         }

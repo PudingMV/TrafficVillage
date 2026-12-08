@@ -25,7 +25,7 @@ public class BaselineScenarioTests
             ControllerName: "simpletimer",
             Seed: 42,
             TickDurationSeconds: 1.0,
-            DurationSeconds: 100.0,
+            DurationTicks: 100,
             OutputCsvPath: null);
 
         var result = AppOrchestrator.CreateFromOptions(options).Run();
@@ -46,7 +46,7 @@ public class BaselineScenarioTests
                 ControllerName: "noop",
                 Seed: 42,
                 TickDurationSeconds: 1.0,
-                DurationSeconds: 100.0,
+                DurationTicks: 100,
                 OutputCsvPath: null);
 
             var act = () => AppOrchestrator.CreateFromOptions(options);
@@ -68,7 +68,7 @@ public class BaselineScenarioTests
             ControllerName: "noop",
             Seed: 42,
             TickDurationSeconds: 1.0,
-            DurationSeconds: 100.0,
+            DurationTicks: 100,
             OutputCsvPath: null);
 
         var result = AppOrchestrator.CreateFromOptions(options).Run();

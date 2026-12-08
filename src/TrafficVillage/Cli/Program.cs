@@ -17,7 +17,7 @@ try
     Console.WriteLine($"  Demand:     {options.DemandPath ?? "(default)"}");
     Console.WriteLine($"  Controller: {options.ControllerName}");
     Console.WriteLine($"  Seed:       {options.Seed}");
-    Console.WriteLine($"  Duration:   {options.DurationSeconds.ToString("F1", CultureInfo.InvariantCulture)}s " +
+    Console.WriteLine($"  Duration:   {options.DurationTicks} ticks " +
     $"(tick: {options.TickDurationSeconds.ToString("F2", CultureInfo.InvariantCulture)}s)");
     Console.WriteLine();
 
@@ -53,7 +53,7 @@ static CliOptions ParseArguments(string[] args)
     string controllerName = "noop";
     int seed = 42;
     double tickDurationSeconds = 1.0;
-    double durationSeconds = 100.0;
+    int durationTicks = 100;
     string? outputCsvPath = null;
 
     for (int i = 0; i < args.Length; i++)
@@ -103,9 +103,9 @@ static CliOptions ParseArguments(string[] args)
             case "--duration":
             case "-t":
                 string durationRaw = RequireValue();
-                if (!double.TryParse(durationRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out durationSeconds) || durationSeconds <= 0)
+                if (!int.TryParse(durationRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out durationTicks) || durationTicks <= 0)
                 {
-                    throw new ArgumentException($"Duration for {flag} must be a positive number: '{durationRaw}'.");
+                    throw new ArgumentException($"Duration for {flag} must be a positive integer: '{durationRaw}'.");
                 }
                 break;
 
@@ -133,7 +133,7 @@ static CliOptions ParseArguments(string[] args)
         ControllerName: controllerName,
         Seed: seed,
         TickDurationSeconds: tickDurationSeconds,
-        DurationSeconds: durationSeconds,
+        DurationTicks: durationTicks,
         OutputCsvPath: outputCsvPath
     );
 }
@@ -206,7 +206,7 @@ static void PrintHelp()
           -d, --demand <path>       Path to traffic demand profile file
           -c, --controller <name>   Traffic controller algorithm (default: noop)
           -s, --seed <int>          Random seed for reproducibility (default: 42)
-          -t, --duration <seconds>  Simulation duration in seconds (default: 100)
+          -t, --duration <ticks>    Simulation duration in ticks (default: 100)
               --tick <seconds>      Single tick duration in seconds (default: 1.0)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message

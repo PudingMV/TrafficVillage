@@ -18,7 +18,7 @@ public sealed record CliOptions(
     string ControllerName,
     int Seed,
     double TickDurationSeconds,
-    double DurationSeconds,
+    int DurationTicks,
     string? OutputCsvPath
 );
 
@@ -50,7 +50,7 @@ public sealed class AppOrchestrator
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 100.0));
+            new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationTicks: 100));
 
     public static readonly IReadOnlySet<string> SupportedControllers =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -78,7 +78,7 @@ public sealed class AppOrchestrator
         var config = new SimulationConfig(
             Seed: options.Seed,
             TickDurationSeconds: options.TickDurationSeconds,
-            DurationSeconds: options.DurationSeconds
+            DurationTicks: options.DurationTicks
         );
 
         var network = options.MapPath is not null

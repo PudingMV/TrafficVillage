@@ -13,7 +13,7 @@ public sealed class SignalState
         public required Dictionary<PhaseId, (PhaseDefinition Def, HashSet<MovementId> GreenSet)> Phases { get; init; }
         public required PhaseId CurrentPhase { get; set; }
         public PhaseState State { get; set; } = PhaseState.Green;
-        public double TimeInPhaseSeconds { get; set; }
+        public int TicksInPhase { get; set; }
         public int CycleIndex { get; set; }
     }
 
@@ -84,13 +84,13 @@ public sealed class SignalState
         }
 
         var currentDef = runtime.Phases[runtime.CurrentPhase].Def;
-        if (runtime.TimeInPhaseSeconds < currentDef.MinGreenSeconds)
+        if (runtime.TicksInPhase < currentDef.MinGreenTicks)
         {
             return ControllerRequestResult.Rejected(runtime.State, "Minimum green time not elapsed");
         }
 
         runtime.CurrentPhase = desiredPhase;
-        runtime.TimeInPhaseSeconds = 0.0;
+        runtime.TicksInPhase = 0;
         var cycleIndex = IndexOfPhase(runtime.Definition.DefaultCycle, desiredPhase);
         if (cycleIndex >= 0)
         {
@@ -100,21 +100,21 @@ public sealed class SignalState
         return ControllerRequestResult.Fulfilled(runtime.State);
     }
 
-    public void Advance(double tickDurationSeconds)
+    public void Advance(int ticks = 1)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(tickDurationSeconds);
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
 
         foreach (var runtime in _intersections.Values)
         {
-            runtime.TimeInPhaseSeconds += tickDurationSeconds;
+            runtime.TicksInPhase += ticks;
             var currentDef = runtime.Phases[runtime.CurrentPhase].Def;
             var cycle = runtime.Definition.DefaultCycle;
 
-            if (runtime.TimeInPhaseSeconds >= currentDef.MaxGreenSeconds && cycle.Count > 1)
+            if (runtime.TicksInPhase >= currentDef.MaxGreenTicks && cycle.Count > 1)
             {
                 runtime.CycleIndex = (runtime.CycleIndex + 1) % cycle.Count;
                 runtime.CurrentPhase = cycle[runtime.CycleIndex];
-                runtime.TimeInPhaseSeconds = 0.0;
+                runtime.TicksInPhase = 0;
             }
         }
     }
@@ -127,7 +127,7 @@ public sealed class SignalState
             intersectionId,
             runtime.CurrentPhase,
             runtime.State,
-            runtime.TimeInPhaseSeconds,
+            runtime.TicksInPhase,
             queueLengths);
     }
 

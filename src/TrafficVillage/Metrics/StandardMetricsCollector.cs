@@ -13,7 +13,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
     private readonly Dictionary<VehicleId, int> _activeStopCounts = [];
 
     private int _maxQueueLength;
-    private double _lastTimeSeconds;
+    private int _lastTick;
 
     public StandardMetricsCollector(double tickDurationSeconds)
     {
@@ -23,7 +23,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
     public void OnTick(NetworkState state)
     {
-        _lastTimeSeconds = state.CurrentTimeSeconds;
+        _lastTick = state.CurrentTick;
 
         foreach (var intersection in state.Intersections.Values)
         {
@@ -62,7 +62,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
     public SimulationMetrics Finalize()
     {
         int exitedCount = _exitedWaitTimesSeconds.Count;
-        double simulatedHours = _lastTimeSeconds / 3600.0;
+        double simulatedHours = (_lastTick * _tickDurationSeconds) / 3600.0;
 
         double avgWait, p95Wait, avgStops, throughput;
 

@@ -105,13 +105,13 @@ public sealed class FakeFourWay : IRoadNetwork, IRoutePlanner
         return [into, outOf];
     }
 
-    public NetworkState InitialState(double timeSeconds = 0)
+    public NetworkState InitialState(int currentTick = 0)
     {
         var queues = Intersection.Movements.ToDictionary(m => m.Id, _ => 0);
         var junction = new IntersectionState(A, NorthSouth, PhaseState.Green, 0, queues);
 
         return new NetworkState(
-            timeSeconds,
+            currentTick,
             [],
             new Dictionary<NodeId, IntersectionState> { [A] = junction });
     }
@@ -133,6 +133,6 @@ public sealed class FakeFourWay : IRoadNetwork, IRoutePlanner
         new(
             id,
             movementIds.Select(m => new MovementId(m)).ToList(),
-            MinGreenSeconds: 10,
-            MaxGreenSeconds: 60);
+            MinGreenTicks: 10,
+            MaxGreenTicks: 60);
 }

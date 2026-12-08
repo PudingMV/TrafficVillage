@@ -24,7 +24,7 @@ public class StandardMetricsCollectorTests
     {
         var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
         var state = new NetworkState(
-            CurrentTimeSeconds: 10.0,
+            CurrentTick: 10,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>()
             );
@@ -48,7 +48,7 @@ public class StandardMetricsCollectorTests
         var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 15);
 
         collector.OnTick(new NetworkState(
-            CurrentTimeSeconds: 3600.0,
+            CurrentTick: 1800,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>()
         ));
@@ -72,15 +72,15 @@ public class StandardMetricsCollectorTests
         var emptyIntersections = new Dictionary<NodeId, IntersectionState>();
 
         vehicle.WaitTime = 1;
-        collector.OnTick(new NetworkState(1.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(1, [vehicle], emptyIntersections));
 
         vehicle.WaitTime = 2;
-        collector.OnTick(new NetworkState(2.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(2, [vehicle], emptyIntersections));
 
-        collector.OnTick(new NetworkState(3.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(3, [vehicle], emptyIntersections));
 
         vehicle.WaitTime = 3;
-        collector.OnTick(new NetworkState(4.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(4, [vehicle], emptyIntersections));
 
         collector.OnVehicleExited(vehicle);
         var metrics = collector.Finalize();
@@ -98,7 +98,7 @@ public class StandardMetricsCollectorTests
         var movementB = new MovementId("m2");
 
         var stateTick1 = new NetworkState(
-            CurrentTimeSeconds: 1.0,
+            CurrentTick: 1,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>
             {
@@ -106,7 +106,7 @@ public class StandardMetricsCollectorTests
                     nodeId,
                     default!,
                     default,
-                    TimeInPhaseSeconds: 1.0,
+                    TicksInPhase: 1,
                     QueueLengths: new Dictionary<MovementId, int>
                     {
                         [movementA] = 2,
@@ -117,7 +117,7 @@ public class StandardMetricsCollectorTests
         );
 
         var stateTick2 = new NetworkState(
-            CurrentTimeSeconds: 2.0,
+            CurrentTick: 2,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>
             {
@@ -125,7 +125,7 @@ public class StandardMetricsCollectorTests
                     nodeId,
                     default!,
                     default,
-                    TimeInPhaseSeconds: 2.0,
+                    TicksInPhase: 2,
                     QueueLengths: new Dictionary<MovementId, int>
                     {
                         [movementA] = 3,
