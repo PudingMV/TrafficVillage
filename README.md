@@ -24,6 +24,18 @@ dotnet test
 dotnet run --project src/TrafficVillage
 ```
 
+## Test coverage
+
+CI collects coverage on every run, publishes an HTML report as the `coverage-report` artifact, and lists the coverage of changed lines on pull requests. To produce the same report locally:
+
+```bash
+dotnet test --collect:"XPlat Code Coverage" --settings coverage.runsettings --results-directory ./TestResults
+dotnet tool install --global dotnet-reportgenerator-globaltool
+reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:coverage-report -reporttypes:Html
+```
+
+Open `coverage-report/index.html`. `Cli/Program.cs` is excluded for now (see `coverage.runsettings`). The minimums live in the `env` block of `.github/workflows/ci.yml`. A missed minimum is a warning until `COVERAGE_ENFORCE` is set to `--enforce`.
+
 ## Project structure
 
 The solution compiles into a single executable application (`TrafficVillage`) and a single test project (`TrafficVillage.Tests`):
@@ -60,4 +72,4 @@ See [docs/architecture.md](docs/architecture.md) for design overview.
 
 ## CI
 
-GitHub Actions runs `dotnet build` and `dotnet test` on every push and PR to `main` using .NET 10.
+GitHub Actions runs `dotnet build` and `dotnet test` on every push and PR to `main` using .NET 10, and reports test coverage (see [Test coverage](#test-coverage)).
