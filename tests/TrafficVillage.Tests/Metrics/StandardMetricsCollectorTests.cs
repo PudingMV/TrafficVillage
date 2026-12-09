@@ -22,7 +22,7 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void Finalize_on_empty_run_returns_zero_metrics()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
+        var collector = new StandardMetricsCollector(tickDurationSeconds: 1);
         var state = new NetworkState(
             CurrentTick: 10,
             Vehicles: [],
@@ -43,7 +43,7 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void Finalize_calculates_wait_times_and_throughput_for_two_exited_vehicles()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 2.0);
+        var collector = new StandardMetricsCollector(tickDurationSeconds: 2);
         var v1 = new FakeVehicle(new VehicleId("v1"), waitTime: 5);
         var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 15);
 
@@ -67,7 +67,7 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void OnTick_tracks_stop_count_of_two_for_wait_then_move_then_wait()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
+        var collector = new StandardMetricsCollector(tickDurationSeconds: 1);
         var vehicle = new FakeVehicle(new VehicleId("v1"), waitTime: 0);
         var emptyIntersections = new Dictionary<NodeId, IntersectionState>();
 
@@ -92,7 +92,7 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void OnTick_tracks_max_queue_length_rising_from_2_to_5()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
+        var collector = new StandardMetricsCollector(tickDurationSeconds: 1);
         var nodeId = new NodeId("n1");
         var movementA = new MovementId("m1");
         var movementB = new MovementId("m2");

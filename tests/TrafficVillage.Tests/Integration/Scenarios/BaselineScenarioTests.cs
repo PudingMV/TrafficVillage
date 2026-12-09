@@ -11,7 +11,7 @@ public class BaselineScenarioTests
         var result = AppOrchestrator.CreateDefault().Run();
 
         result.Should().NotBeNull();
-        result.DurationSeconds.Should().Be(100.0);
+        result.DurationSeconds.Should().Be(100);
         result.Seed.Should().Be(42);
         result.Metrics.Should().NotBeNull();
     }
@@ -24,7 +24,7 @@ public class BaselineScenarioTests
             DemandPath: null,
             ControllerName: "simpletimer",
             Seed: 42,
-            TickDurationSeconds: 1.0,
+            TickDurationSeconds: 1,
             DurationTicks: 100,
             OutputCsvPath: null);
 
@@ -45,7 +45,7 @@ public class BaselineScenarioTests
                 DemandPath: null,
                 ControllerName: "noop",
                 Seed: 42,
-                TickDurationSeconds: 1.0,
+                TickDurationSeconds: 1,
                 DurationTicks: 100,
                 OutputCsvPath: null);
 
@@ -67,15 +67,50 @@ public class BaselineScenarioTests
             DemandPath: null,
             ControllerName: "noop",
             Seed: 42,
-            TickDurationSeconds: 1.0,
+            TickDurationSeconds: 1,
             DurationTicks: 100,
             OutputCsvPath: null);
 
         var result = AppOrchestrator.CreateFromOptions(options).Run();
 
-        result.DurationSeconds.Should().Be(100.0);
+        result.DurationSeconds.Should().Be(100);
         result.Seed.Should().Be(42);
         result.Metrics.TotalVehiclesExited.Should().BeGreaterThanOrEqualTo(0);
         result.Metrics.MaxQueueLength.Should().BeGreaterThanOrEqualTo(0);
+    }
+
+    [Fact]
+    public void CreateFromOptions_with_demand_path_loads_json_and_runs_simulation()
+    {
+        var tempDemand = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(tempDemand, """
+                {
+                  "tickRoutes": [
+                    [{ "from": "N1", "to": "N4" }],
+                    [],
+                    [{ "from": "N2", "to": "N3" }]
+                  ]
+                }
+                """);
+
+            var options = new CliOptions(
+                MapPath: null,
+                DemandPath: tempDemand,
+                ControllerName: "simpletimer",
+                Seed: 42,
+                TickDurationSeconds: 1,
+                DurationTicks: 100,
+                OutputCsvPath: null);
+
+            var result = AppOrchestrator.CreateFromOptions(options).Run();
+
+            result.Metrics.TotalVehiclesExited.Should().Be(2);
+        }
+        finally
+        {
+            File.Delete(tempDemand);
+        }
     }
 }

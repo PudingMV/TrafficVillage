@@ -7,25 +7,22 @@ namespace TrafficVillage.Simulation.Engine.Traffic;
 /// </summary>
 public sealed class TrafficSimulation
 {
-    private readonly IRoadNetwork _network;
     private readonly IRoutePlanner _routes;
-    private readonly Random _rng;
+    private readonly SignalState _signals;
     private readonly List<Vehicle> _vehicles = [];
     private readonly Dictionary<(NodeId Intersection, EdgeId Incoming, EdgeId Outgoing), MovementId> _movementLookup = [];
     private readonly Dictionary<NodeId, Dictionary<MovementId, Queue<Vehicle>>> _queues = [];
     private int _nextVehicleNumber;
 
-    public SignalState Signals { get; }
+    public int CurrentTick { get; private set; }
 
-    public TrafficSimulation(IRoadNetwork network, IRoutePlanner routes, int seed)
+    public TrafficSimulation(IRoadNetwork network, IRoutePlanner routes)
     {
         ArgumentNullException.ThrowIfNull(network);
         ArgumentNullException.ThrowIfNull(routes);
 
-        _network = network;
         _routes = routes;
-        _rng = new Random(seed);
-        Signals = new SignalState(network.Intersections);
+        _signals = new SignalState(network.Intersections);
 
         foreach (var intersection in network.Intersections)
         {
@@ -40,46 +37,48 @@ public sealed class TrafficSimulation
         }
     }
 
-    public void Spawn(DemandProfile demand, double tickDurationSeconds)
+    /// <summary>
+    /// Advances to the next tick, spawns scheduled vehicles, and returns the pre-decision snapshot.
+    /// </summary>
+    /// <param name="demand">Demand profile.</param>
+    /// <returns>Pre-decision network state snapshot.</returns>
+    public NetworkState BeginTick(DemandProfile demand)
     {
         ArgumentNullException.ThrowIfNull(demand);
-        ArgumentOutOfRangeException.ThrowIfNegative(tickDurationSeconds);
 
-        foreach (var pair in demand.Pairs)
+        CurrentTick++;
+
+        foreach (var trip in demand.GetTripsAt(CurrentTick))
         {
-            if (pair.RatePerHour <= 0)
+            var route = _routes.FindRoute(trip.From, trip.To);
+            if (route.Count == 0)
             {
                 continue;
             }
 
-            var lambda = pair.RatePerHour * tickDurationSeconds / 3600.0;
-            var arrivals = SamplePoisson(lambda);
-            if (arrivals <= 0)
-            {
-                continue;
-            }
-
-            var route = ResolveRoute(pair.From, pair.To);
-            if (route is null)
-            {
-                continue;
-            }
-
-            for (var i = 0; i < arrivals; i++)
-            {
-                var id = new VehicleId($"V{++_nextVehicleNumber}");
-                _vehicles.Add(new Vehicle(id, pair.From, pair.To, route));
-            }
+            var id = new VehicleId($"V{++_nextVehicleNumber}");
+            _vehicles.Add(new Vehicle(id, trip.From, trip.To, route));
         }
+
+        return BuildSnapshot();
     }
 
-    public IReadOnlyList<IVehicle> Step()
+    public void RequestPhase(NodeId intersectionId, PhaseId desiredPhase) =>
+        _signals.RequestPhase(intersectionId, desiredPhase);
+
+    /// <summary>
+    /// Advances signals and steps all vehicles for the current tick.
+    /// </summary>
+    /// <returns>List of vehicles that exited the network.</returns>
+    public IReadOnlyList<IVehicle> EndTick()
     {
+        _signals.Advance();
+
         foreach (var (intersectionId, movementQueues) in _queues)
         {
             foreach (var (movementId, queue) in movementQueues)
             {
-                if (queue.Count > 0 && Signals.IsMovementGreen(intersectionId, movementId))
+                if (queue.Count > 0 && _signals.IsMovementGreen(intersectionId, movementId))
                 {
                     queue.Dequeue().EnterNextEdge();
                 }
@@ -128,65 +127,16 @@ public sealed class TrafficSimulation
         return exited;
     }
 
-    public NetworkState BuildSnapshot(int currentTick)
+    public NetworkState BuildSnapshot()
     {
         var intersections = new Dictionary<NodeId, IntersectionState>(_queues.Count);
 
         foreach (var (intersectionId, movementQueues) in _queues)
         {
             var queueLengths = movementQueues.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Count);
-            intersections[intersectionId] = Signals.Snapshot(intersectionId, queueLengths);
+            intersections[intersectionId] = _signals.Snapshot(intersectionId, queueLengths);
         }
 
-        return new NetworkState(currentTick, _vehicles.ToArray(), intersections);
-    }
-
-    private Edge[]? ResolveRoute(NodeId origin, NodeId destination)
-    {
-        var edgeIds = _routes.FindRoute(origin, destination);
-        if (edgeIds.Count == 0)
-        {
-            return null;
-        }
-
-        var edges = new Edge[edgeIds.Count];
-        for (var i = 0; i < edgeIds.Count; i++)
-        {
-            var edge = _network.GetEdgeByRelatedNodeIds(edgeIds[i].SourceNodeId, edgeIds[i].DestinationNodeId);
-            if (edge is null)
-            {
-                return null;
-            }
-
-            edges[i] = edge;
-        }
-
-        return edges;
-    }
-
-    private int SamplePoisson(double lambda)
-    {
-        if (lambda <= 0)
-        {
-            return 0;
-        }
-
-        if (lambda >= 500)
-        {
-            return (int)Math.Round(lambda);
-        }
-
-        var limit = Math.Exp(-lambda);
-        var count = 0;
-        var product = 1.0;
-
-        do
-        {
-            count++;
-            product *= _rng.NextDouble();
-        }
-        while (product > limit);
-
-        return count - 1;
+        return new NetworkState(CurrentTick, _vehicles.ToArray(), intersections);
     }
 }

@@ -92,7 +92,7 @@ public interface IRoadNetwork
 
 public interface IRoutePlanner
 {
-    IReadOnlyList<EdgeId> FindRoute(NodeId origin, NodeId destination);
+    IReadOnlyList<Edge> FindRoute(NodeId origin, NodeId destination);
 }
 
 public interface IMapLoader
@@ -139,7 +139,7 @@ public interface IDemandLoader
 | `IntersectionState` | Live phase and queue length per movement |
 | `IntersectionDefinition` | Static movements and legal phases of one junction |
 | `IVehicle` | Origin, destination, route, state, wait time |
-| `DemandProfile` | Origin-destination spawn rates |
+| `DemandProfile` | Per-tick trip requests (`TickRoutes`) |
 | `SimulationConfig` | Seed, tick length, duration |
 | `ControllerRequest` | Target `PhaseId` requested by a controller |
 | `SimulationResult` | Final output of a run |

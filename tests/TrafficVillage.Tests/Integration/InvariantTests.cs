@@ -15,9 +15,9 @@ public class InvariantTests
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
-            new SimulationConfig(Seed: 123, TickDurationSeconds: 0.5, DurationTicks: 100));
+            new SimulationConfig(Seed: 123, TickDurationSeconds: 2, DurationTicks: 100));
 
-        result.DurationSeconds.Should().Be(50.0);
+        result.DurationSeconds.Should().Be(200);
         result.Seed.Should().Be(123);
     }
 
@@ -27,8 +27,8 @@ public class InvariantTests
         var result = new SimulationManager().Run(
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
-            new StandardMetricsCollector(1.0),
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationTicks: 0));
+            new StandardMetricsCollector(1),
+            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 0));
 
         result.Metrics.TotalVehiclesExited.Should().Be(0);
         result.Metrics.MaxQueueLength.Should().Be(0);
@@ -43,7 +43,7 @@ public class InvariantTests
             DemandPath: null,
             ControllerName: "simpletimer",
             Seed: 42,
-            TickDurationSeconds: 1.0,
+            TickDurationSeconds: 1,
             DurationTicks: 100,
             OutputCsvPath: null);
 

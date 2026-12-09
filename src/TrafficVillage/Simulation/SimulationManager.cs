@@ -39,35 +39,52 @@ public sealed class SimulationManager : ISimulationManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.TickDurationSeconds);
         ArgumentOutOfRangeException.ThrowIfNegative(config.DurationTicks);
 
-        var traffic = new TrafficSimulation(_network, _routes, config.Seed);
+        ValidateDemand(demand);
 
-        for (var tick = 1; tick <= config.DurationTicks; tick++)
+        var traffic = new TrafficSimulation(_network, _routes);
+
+        for (var i = 0; i < config.DurationTicks; i++)
         {
-            traffic.Spawn(demand, config.TickDurationSeconds);
-
-            var preDecisionSnapshot = traffic.BuildSnapshot(tick);
+            var preDecisionSnapshot = traffic.BeginTick(demand);
             foreach (var intersection in _network.Intersections)
             {
                 if (controllers.TryGetValue(intersection.Id, out var controller))
                 {
                     var request = controller.Decide(preDecisionSnapshot, intersection.Id);
-                    traffic.Signals.RequestPhase(intersection.Id, request.DesiredPhase);
+                    traffic.RequestPhase(intersection.Id, request.DesiredPhase);
                 }
             }
 
-            traffic.Signals.Advance();
-
-            foreach (var exited in traffic.Step())
+            foreach (var exited in traffic.EndTick())
             {
                 metrics.OnVehicleExited(exited);
             }
 
-            metrics.OnTick(traffic.BuildSnapshot(tick));
+            metrics.OnTick(traffic.BuildSnapshot());
         }
 
         return new SimulationResult(
             metrics.Finalize(),
-            config.DurationTicks * config.TickDurationSeconds,
+            (long)config.DurationTicks * config.TickDurationSeconds,
             config.Seed);
+    }
+
+    private void ValidateDemand(DemandProfile demand)
+    {
+        foreach (var tickTrips in demand.TickRoutes)
+        {
+            foreach (var trip in tickTrips)
+            {
+                if (_network.GetNodeById(trip.From) is null)
+                {
+                    throw new ArgumentException($"Unknown origin node '{trip.From.Value}'.", nameof(demand));
+                }
+
+                if (_network.GetNodeById(trip.To) is null)
+                {
+                    throw new ArgumentException($"Unknown destination node '{trip.To.Value}'.", nameof(demand));
+                }
+            }
+        }
     }
 }

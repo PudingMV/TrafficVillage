@@ -4,6 +4,7 @@ using TrafficVillage.Model;
 using TrafficVillage.Simulation;
 using TrafficVillage.Simulation.Controllers;
 using TrafficVillage.Simulation.Engine.RoadNetwork;
+using TrafficVillage.Simulation.Engine.Traffic;
 
 namespace TrafficVillage.Core;
 
@@ -17,7 +18,7 @@ public sealed record CliOptions(
     string? DemandPath,
     string ControllerName,
     int Seed,
-    double TickDurationSeconds,
+    int TickDurationSeconds,
     int DurationTicks,
     string? OutputCsvPath
 );
@@ -50,7 +51,7 @@ public sealed class AppOrchestrator
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationTicks: 100));
+            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 100));
 
     public static readonly IReadOnlySet<string> SupportedControllers =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -62,11 +63,6 @@ public sealed class AppOrchestrator
     public static AppOrchestrator CreateFromOptions(CliOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-
-        if (options.DemandPath is not null)
-        {
-            throw new NotImplementedException("Loading custom demand profiles (--demand) is not implemented yet");
-        }
 
         if (!SupportedControllers.Contains(options.ControllerName))
         {
@@ -87,7 +83,13 @@ public sealed class AppOrchestrator
 
         var simulation = new SimulationManager(network);
 
-        var demand = DemandGenerator.GenerateRandom(network.Nodes.Values, options.Seed);
+        var demand = options.DemandPath is not null
+            ? new JsonDemandLoader().Load(options.DemandPath)
+            : DemandGenerator.GenerateRandom(
+                network.Nodes.Values,
+                options.DurationTicks,
+                options.TickDurationSeconds,
+                options.Seed);
 
         var controllers = CreateControllers(options.ControllerName, simulation.Network);
 
