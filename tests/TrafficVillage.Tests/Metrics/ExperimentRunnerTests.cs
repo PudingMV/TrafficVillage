@@ -1,0 +1,108 @@
+using FluentAssertions;
+using TrafficVillage.Metrics;
+using TrafficVillage.Model;
+
+namespace TrafficVillage.Tests.Metrics;
+
+public sealed class ExperimentRunnerTests
+{
+    [Fact]
+    public void Constructor_ShouldThrow_WhenRunSimulationIsNull()
+    {
+        var act = () => new ExperimentRunner(null!);
+        act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void Run_ShouldExecuteAllControllerAndSeedCombinations()
+    {
+        var recordedCalls = new List<(string Controller, SimulationConfig Config)>();
+
+        var runner = new ExperimentRunner((controller, config) =>
+        {
+            recordedCalls.Add((controller, config));
+            return CreateDummyResult(config.Seed, config.DurationSeconds);
+        });
+
+        var plan = new ExperimentPlan(
+            Controllers: ["noop", "simpletimer"],
+            Seeds: [10, 20, 30],
+            DurationSeconds: 600.0,
+            TickDurationSeconds: 0.5);
+
+        var results = runner.Run(plan);
+
+        results.Should().HaveCount(6);
+        recordedCalls.Should().HaveCount(6);
+
+        recordedCalls.Select(c => (c.Controller, c.Config.Seed)).Should().Equal(
+            ("noop", 10),
+            ("noop", 20),
+            ("noop", 30),
+            ("simpletimer", 10),
+            ("simpletimer", 20),
+            ("simpletimer", 30));
+
+        recordedCalls.Should().OnlyContain(c =>
+            c.Config.DurationSeconds == 600.0 &&
+            c.Config.TickDurationSeconds == 0.5);
+
+        results.Should().OnlyContain(r => r.WallTime >= TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void ExportToCsv_ShouldWriteHeaderAndInvariantCultureRows()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"tv_test_{Guid.NewGuid():N}");
+        var csvPath = Path.Combine(tempDir, "nested", "experiment.csv");
+
+        try
+        {
+            var metrics = new SimulationMetrics(
+                AverageWaitTimeSeconds: 12.345,
+                P95WaitTimeSeconds: 30.5,
+                MaxQueueLength: 7,
+                TotalVehiclesExited: 100,
+                ThroughputPerHour: 200.25,
+                AverageStopCount: 1.5,
+                VehiclesStillInNetwork: 4);
+
+            var runResults = new[]
+            {
+                new ExperimentRunResult(
+                    ControllerName: "simpletimer",
+                    Result: new SimulationResult(
+                        Seed: 42,
+                        DurationSeconds: 1800.0,
+                        Metrics: metrics),
+                    WallTime: TimeSpan.FromMilliseconds(15.4))
+            };
+
+            ExperimentRunner.ExportToCsv(csvPath, runResults);
+
+            File.Exists(csvPath).Should().BeTrue();
+            var lines = File.ReadAllLines(csvPath);
+
+            lines.Should().HaveCount(2);
+            lines[0].Should().Be(
+                "Controller,Seed,DurationSeconds,WallTimeMs," +
+                "TotalVehiclesExited,VehiclesStillInNetwork,ThroughputPerHour," +
+                "AverageWaitTimeSeconds,P95WaitTimeSeconds,MaxQueueLength,AverageStopCount");
+
+            lines[1].Should().Be("simpletimer,42,1800.00,15.4,100,4,200.25,12.35,30.50,7,1.50");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    private static SimulationResult CreateDummyResult(int seed, double durationSeconds) =>
+        new(
+            Seed: seed,
+            DurationSeconds: durationSeconds,
+            Metrics: new SimulationMetrics(0, 0, 0, 0, 0, 0, 0));
+}

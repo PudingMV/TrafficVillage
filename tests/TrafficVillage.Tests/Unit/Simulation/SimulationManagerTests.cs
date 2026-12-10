@@ -28,7 +28,8 @@ public class SimulationManagerTests
                     .Max(),
                 TotalVehiclesExited: ExitedVehicles.Count,
                 ThroughputPerHour: 0,
-                AverageStopCount: 0);
+                AverageStopCount: 0,
+                VehiclesStillInNetwork: 0);
     }
 
     private static SimulationResult Run(SimulationConfig config)
