@@ -11,11 +11,6 @@ permissions:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # Coverage minimums (percent). Set just below the current baseline and raise them as tests are added.
-  COVERAGE_MIN_LINE: "90"
-  COVERAGE_MIN_BRANCH: "85"
-  # Empty = a missed minimum only creates a warning. Set to "--enforce" to fail the build instead.
-  COVERAGE_ENFORCE: ""
 
 jobs:
   build-and-test:
@@ -23,9 +18,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          # The coverage check of changed lines compares against the base branch.
-          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -41,51 +33,9 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
+      # Fails when coverage drops below the minimums set in tests/TrafficVillage.Tests/TrafficVillage.Tests.csproj.
       - name: Test
-        run: >
-          dotnet test --no-build --configuration Release --verbosity normal
-          --collect:"XPlat Code Coverage"
-          --settings coverage.runsettings
-          --results-directory ./TestResults
-
-      - name: Coverage report
-        run: |
-          dotnet tool install --tool-path ./.tools dotnet-reportgenerator-globaltool --version 5.6.3
-          ./.tools/reportgenerator \
-            -reports:"TestResults/**/coverage.cobertura.xml" \
-            -targetdir:coverage-report \
-            -reporttypes:"Html;MarkdownSummaryGithub;TextSummary"
-          cat coverage-report/Summary.txt
-          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload coverage report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: coverage-report
-          if-no-files-found: ignore
-
-      - name: Coverage of changed lines
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/diff-cover"
-          "$RUNNER_TEMP/diff-cover/bin/pip" install --quiet diff-cover==12.0.0
-          # Report only. Add --fail-under=80 to require coverage of new and changed lines.
-          "$RUNNER_TEMP/diff-cover/bin/diff-cover" TestResults/*/coverage.cobertura.xml \
-            --compare-branch="origin/$BASE_REF" \
-            --format markdown:coverage-report/diff-cover.md
-          cat coverage-report/diff-cover.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Coverage minimums
-        run: >
-          python3 .github/scripts/check-coverage.py
-          'TestResults/*/coverage.cobertura.xml'
-          --min-line "$COVERAGE_MIN_LINE"
-          --min-branch "$COVERAGE_MIN_BRANCH"
-          $COVERAGE_ENFORCE
+        run: dotnet test --configuration Release --verbosity normal /p:CollectCoverage=true
 
       - name: Smoke Run
         run: dotnet run --project src/TrafficVillage --no-build --configuration Release

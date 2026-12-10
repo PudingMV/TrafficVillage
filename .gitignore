@@ -24,7 +24,6 @@ Library/
 TestResults/
 *.trx
 coverage/
-coverage-report/
 
 ## NuGet
 *.nupkg
