@@ -37,40 +37,54 @@ public sealed class SimulationManager : ISimulationManager
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(config);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.TickDurationSeconds);
-        ArgumentOutOfRangeException.ThrowIfNegative(config.DurationSeconds);
+        ArgumentOutOfRangeException.ThrowIfNegative(config.DurationTicks);
 
-        var tickCount = (int)(config.DurationSeconds / config.TickDurationSeconds);
-        var traffic = new TrafficSimulation(_network, _routes, config.Seed);
+        ValidateDemand(demand);
 
-        for (var tick = 0; tick < tickCount; tick++)
+        var traffic = new TrafficSimulation(_network, _routes);
+
+        for (var i = 0; i < config.DurationTicks; i++)
         {
-            var currentTime = (tick + 1) * config.TickDurationSeconds;
-
-            traffic.Spawn(demand, config.TickDurationSeconds);
-
-            var preDecisionSnapshot = traffic.BuildSnapshot(currentTime);
+            var preDecisionSnapshot = traffic.BeginTick(demand);
             foreach (var intersection in _network.Intersections)
             {
                 if (controllers.TryGetValue(intersection.Id, out var controller))
                 {
                     var request = controller.Decide(preDecisionSnapshot, intersection.Id);
-                    traffic.Signals.RequestPhase(intersection.Id, request.DesiredPhase);
+                    traffic.RequestPhase(intersection.Id, request.DesiredPhase);
                 }
             }
 
-            traffic.Signals.Advance(config.TickDurationSeconds);
-
-            foreach (var exited in traffic.Step())
+            foreach (var exited in traffic.EndTick())
             {
                 metrics.OnVehicleExited(exited);
             }
 
-            metrics.OnTick(traffic.BuildSnapshot(currentTime));
+            metrics.OnTick(traffic.BuildSnapshot());
         }
 
         return new SimulationResult(
             metrics.Finalize(),
-            config.DurationSeconds,
+            (long)config.DurationTicks * config.TickDurationSeconds,
             config.Seed);
+    }
+
+    private void ValidateDemand(DemandProfile demand)
+    {
+        foreach (var tickTrips in demand.TickRoutes)
+        {
+            foreach (var trip in tickTrips)
+            {
+                if (_network.GetNodeById(trip.From) is null)
+                {
+                    throw new ArgumentException($"Unknown origin node '{trip.From.Value}'.", nameof(demand));
+                }
+
+                if (_network.GetNodeById(trip.To) is null)
+                {
+                    throw new ArgumentException($"Unknown destination node '{trip.To.Value}'.", nameof(demand));
+                }
+            }
+        }
     }
 }

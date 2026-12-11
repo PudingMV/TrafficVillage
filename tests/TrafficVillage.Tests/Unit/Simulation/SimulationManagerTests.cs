@@ -43,18 +43,18 @@ public class SimulationManagerTests
     [Fact]
     public void Run_advances_time_for_requested_duration()
     {
-        var result = Run(new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 100.0));
+        var result = Run(new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 100));
 
-        result.DurationSeconds.Should().Be(100.0);
+        result.DurationSeconds.Should().Be(100);
         result.Seed.Should().Be(42);
     }
 
     [Theory]
-    [InlineData(0.0)]
-    [InlineData(-1.0)]
-    public void Run_throws_when_tick_duration_is_zero_or_negative(double tickDuration)
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Run_throws_when_tick_duration_is_zero_or_negative(int tickDuration)
     {
-        var act = () => Run(new SimulationConfig(42, tickDuration, 100.0));
+        var act = () => Run(new SimulationConfig(42, tickDuration, 100));
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -62,7 +62,7 @@ public class SimulationManagerTests
     [Fact]
     public void Run_throws_when_duration_is_negative()
     {
-        var act = () => Run(new SimulationConfig(42, 1.0, -10.0));
+        var act = () => Run(new SimulationConfig(42, 1, -10));
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -73,7 +73,7 @@ public class SimulationManagerTests
         var network = new FakeFourWay(edgeLengthTicks: 5);
         var metrics = new RecordingMetricsCollector();
         var manager = new SimulationManager(network);
-        var config = new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 600.0);
+        var config = new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 600);
 
         var result = manager.Run(
             FakeFourWay.MorningRush,
@@ -93,7 +93,7 @@ public class SimulationManagerTests
     public void Run_on_FakeFourWay_is_deterministic_for_same_seed()
     {
         var network = new FakeFourWay(edgeLengthTicks: 5);
-        var config = new SimulationConfig(Seed: 99, TickDurationSeconds: 1.0, DurationSeconds: 300.0);
+        var config = new SimulationConfig(Seed: 99, TickDurationSeconds: 1, DurationTicks: 300);
         var metricsA = new RecordingMetricsCollector();
         var metricsB = new RecordingMetricsCollector();
 
@@ -122,14 +122,14 @@ public class SimulationManagerTests
         var metrics = new RecordingMetricsCollector();
         var controllers = new Dictionary<NodeId, ITrafficController>
         {
-            [FakeFourWay.A] = new SimpleTimerController(network, trafficLightDuration: 10.0)
+            [FakeFourWay.A] = new SimpleTimerController(network, trafficLightDurationTicks: 10)
         };
 
         new SimulationManager(network).Run(
             DemandProfile.Empty,
             controllers,
             metrics,
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 15.0));
+            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 15));
 
         metrics.Snapshots[10].Intersections[FakeFourWay.A].CurrentPhase
             .Should().Be(FakeFourWay.EastWest);

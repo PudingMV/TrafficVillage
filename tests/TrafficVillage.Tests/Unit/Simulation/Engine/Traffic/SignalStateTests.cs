@@ -72,6 +72,6 @@ public class SignalStateTests
         signals.GetCurrentPhase(FakeFourWay.A).Should().Be(FakeFourWay.EastWest);
         var snapshot = signals.Snapshot(FakeFourWay.A, new Dictionary<MovementId, int>());
         snapshot.CurrentPhase.Should().Be(FakeFourWay.EastWest);
-        snapshot.TimeInPhaseSeconds.Should().Be(0);
+        snapshot.TicksInPhase.Should().Be(0);
     }
 }

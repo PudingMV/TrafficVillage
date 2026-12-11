@@ -4,18 +4,18 @@ namespace TrafficVillage.Metrics;
 
 public sealed class StandardMetricsCollector : IMetricsCollector
 {
-    private readonly double _tickDurationSeconds;
+    private readonly int _tickDurationSeconds;
     private readonly List<int> _exitedStopCounts = [];
-    private readonly List<double> _exitedWaitTimesSeconds = [];
+    private readonly List<long> _exitedWaitTimesSeconds = [];
 
     private readonly Dictionary<VehicleId, int> _lastWaitTicks = [];
     private readonly Dictionary<VehicleId, bool> _wasWaiting = [];
     private readonly Dictionary<VehicleId, int> _activeStopCounts = [];
 
     private int _maxQueueLength;
-    private double _lastTimeSeconds;
+    private int _lastTick;
 
-    public StandardMetricsCollector(double tickDurationSeconds)
+    public StandardMetricsCollector(int tickDurationSeconds)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickDurationSeconds);
         _tickDurationSeconds = tickDurationSeconds;
@@ -23,7 +23,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
     public void OnTick(NetworkState state)
     {
-        _lastTimeSeconds = state.CurrentTimeSeconds;
+        _lastTick = state.CurrentTick;
 
         foreach (var intersection in state.Intersections.Values)
         {
@@ -51,7 +51,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
     public void OnVehicleExited(IVehicle vehicle)
     {
-        _exitedWaitTimesSeconds.Add(vehicle.WaitTime * _tickDurationSeconds);
+        _exitedWaitTimesSeconds.Add((long)vehicle.WaitTime * _tickDurationSeconds);
         _exitedStopCounts.Add(_activeStopCounts.GetValueOrDefault(vehicle.Id, 0));
 
         _lastWaitTicks.Remove(vehicle.Id);
@@ -62,7 +62,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
     public SimulationMetrics Finalize()
     {
         int exitedCount = _exitedWaitTimesSeconds.Count;
-        double simulatedHours = _lastTimeSeconds / 3600.0;
+        double simulatedHours = ((long)_lastTick * _tickDurationSeconds) / 3600.0;
 
         double avgWait, p95Wait, avgStops, throughput;
 
@@ -94,7 +94,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
         );
     }
 
-    private static double CalculatePercentile(List<double> values, double percentile)
+    private static double CalculatePercentile(List<long> values, double percentile)
     {
         var sorted = values.OrderBy(v => v).ToList();
         int index = (int)Math.Ceiling(percentile * sorted.Count) - 1;

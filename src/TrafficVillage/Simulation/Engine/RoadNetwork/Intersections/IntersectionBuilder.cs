@@ -10,8 +10,8 @@ public static class IntersectionBuilder
 {
     public static Dictionary<NodeId, IntersectionDefinition> BuildAll(
         IReadOnlyList<INode> nodes,
-        double minGreenSeconds = 10,
-        double maxGreenSeconds = 60)
+        int minGreenTicks = 10,
+        int maxGreenTicks = 60)
     {
         var incoming = nodes.ToDictionary(node => node.Id, _ => new List<Edge>());
 
@@ -29,14 +29,14 @@ public static class IntersectionBuilder
             .Where(node => node.Kind == NodeKind.Intersection)
             .ToDictionary(
                 node => node.Id,
-                node => Build(node, incoming[node.Id], minGreenSeconds, maxGreenSeconds));
+                node => Build(node, incoming[node.Id], minGreenTicks, maxGreenTicks));
     }
 
     public static IntersectionDefinition Build(
         INode node,
         IReadOnlyList<Edge> incoming,
-        double minGreenSeconds = 10,
-        double maxGreenSeconds = 60)
+        int minGreenTicks = 10,
+        int maxGreenTicks = 60)
     {
         var armIndex = ArmIndex(node, incoming);
         var movements = new List<Movement>();
@@ -92,8 +92,8 @@ public static class IntersectionBuilder
                     .Where(m => (mask & (1UL << m)) != 0)
                     .Select(m => movements[m].Id)
                     .ToList(),
-                minGreenSeconds,
-                maxGreenSeconds))
+                minGreenTicks,
+                maxGreenTicks))
             .ToList();
 
         var cycle = PhaseGenerator.CoveringCycle(masks, n)

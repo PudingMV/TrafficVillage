@@ -36,7 +36,7 @@ public class FakeFourWayTests
     {
         var route = _network.FindRoute(new NodeId("N"), new NodeId("S"));
 
-        route.Should().Equal(
+        route.Select(e => new EdgeId(e.From, e.To)).Should().Equal(
             new EdgeId(new NodeId("N"), FakeFourWay.A),
             new EdgeId(FakeFourWay.A, new NodeId("S")));
     }

@@ -1,0 +1,123 @@
+using System.Diagnostics;
+using FluentAssertions;
+using TrafficVillage.Model;
+using TrafficVillage.Simulation.Engine.Traffic;
+
+namespace TrafficVillage.Tests.Simulation;
+
+public sealed class DemandGeneratorTests
+{
+    [Fact]
+    public void GenerateRandom_is_deterministic_for_same_seed()
+    {
+        var nodes = CreateNodes(12);
+
+        var first = DemandGenerator.GenerateRandom(nodes, durationTicks: 100, tickDurationSeconds: 1, seed: 42);
+        var second = DemandGenerator.GenerateRandom(nodes, durationTicks: 100, tickDurationSeconds: 1, seed: 42);
+
+        first.TickRoutes.Should().BeEquivalentTo(second.TickRoutes, options => options.WithStrictOrdering());
+    }
+
+    [Fact]
+    public void GenerateRandom_follows_daily_curve_evening_peak_above_morning_peak_above_night_low()
+    {
+        var nodes = CreateNodes(20);
+
+        var nightLow = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 60, tickDurationSeconds: 60, seed: 123, startSecondOfDay: 4 * 3600);
+        var morningPeak = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 60, tickDurationSeconds: 60, seed: 123, startSecondOfDay: 7 * 3600);
+        var eveningPeak = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 60, tickDurationSeconds: 60, seed: 123, startSecondOfDay: 17 * 3600);
+
+        var nightCount = nightLow.TickRoutes.Sum(t => t.Count);
+        var morningCount = morningPeak.TickRoutes.Sum(t => t.Count);
+        var eveningCount = eveningPeak.TickRoutes.Sum(t => t.Count);
+
+        eveningCount.Should().BeGreaterThan(morningCount);
+        morningCount.Should().BeGreaterThan(nightCount);
+        nightCount.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void GenerateRandom_scales_total_volume_by_simulated_seconds()
+    {
+        var nodes = CreateNodes(20);
+        const int startAtEveningPeak = 17 * 3600;
+
+        var oneSecondTicks = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 200, tickDurationSeconds: 1, seed: 42, startSecondOfDay: startAtEveningPeak);
+        var twoSecondTicks = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 100, tickDurationSeconds: 2, seed: 42, startSecondOfDay: startAtEveningPeak);
+
+        oneSecondTicks.TickRoutes.Sum(t => t.Count)
+            .Should().Be(twoSecondTicks.TickRoutes.Sum(t => t.Count));
+    }
+
+    [Fact]
+    public void GenerateRandom_avoids_duplicate_pairs_when_enough_nodes_exist()
+    {
+        var nodes = CreateNodes(25);
+
+        var profile = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 100, tickDurationSeconds: 1, seed: 7, startSecondOfDay: 8 * 3600);
+
+        var allTrips = profile.TickRoutes.SelectMany(t => t).ToList();
+        allTrips.Should().NotBeEmpty();
+        allTrips.Should().OnlyContain(t => t.From != t.To);
+        allTrips.Select(t => (t.From, t.To)).Should().OnlyHaveUniqueItems();
+    }
+
+    [Theory]
+    [InlineData(0, 100, 1)]
+    [InlineData(1, 100, 1)]
+    [InlineData(5, 0, 1)]
+    [InlineData(5, -10, 1)]
+    [InlineData(5, 100, 0)]
+    [InlineData(5, 100, -2)]
+    public void GenerateRandom_returns_empty_for_invalid_inputs(
+        int nodeCount,
+        int durationTicks,
+        int tickDurationSeconds)
+    {
+        var nodes = CreateNodes(nodeCount);
+
+        var profile = DemandGenerator.GenerateRandom(nodes, durationTicks, tickDurationSeconds, seed: 42);
+
+        profile.Should().Be(DemandProfile.Empty);
+    }
+
+    [Fact]
+    public void GenerateRandom_scales_fast_for_ten_thousand_nodes()
+    {
+        var nodes = CreateNodes(10_000);
+
+        var sw = Stopwatch.StartNew();
+        var profile = DemandGenerator.GenerateRandom(nodes, durationTicks: 200, tickDurationSeconds: 1, seed: 99);
+        sw.Stop();
+
+        sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        profile.TickRoutes.Should().HaveCount(200);
+        profile.TickRoutes.SelectMany(t => t).Should().NotBeEmpty();
+    }
+
+    private static List<INode> CreateNodes(int count)
+    {
+        var nodes = new List<INode>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var kind = i % 2 == 0 ? NodeKind.Entry : NodeKind.Intersection;
+            nodes.Add(new StubNode(new NodeId($"N{i}"), kind));
+        }
+
+        return nodes;
+    }
+
+    private sealed class StubNode(NodeId id, NodeKind kind) : INode
+    {
+        public NodeId Id { get; } = id;
+        public NodeKind Kind { get; } = kind;
+        public IReadOnlyList<Edge> OutgoingEdges { get; } = [];
+        public IReadOnlyList<NodeId> ArmOrder { get; } = [];
+    }
+}

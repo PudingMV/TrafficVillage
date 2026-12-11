@@ -17,8 +17,8 @@ try
     Console.WriteLine($"  Demand:     {options.DemandPath ?? "(default)"}");
     Console.WriteLine($"  Controller: {options.ControllerName}");
     Console.WriteLine($"  Seed:       {options.Seed}");
-    Console.WriteLine($"  Duration:   {options.DurationSeconds.ToString("F1", CultureInfo.InvariantCulture)}s " +
-    $"(tick: {options.TickDurationSeconds.ToString("F2", CultureInfo.InvariantCulture)}s)");
+    Console.WriteLine($"  Duration:   {options.DurationTicks} ticks " +
+    $"(tick: {options.TickDurationSeconds}s)");
     Console.WriteLine();
 
     AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(options);
@@ -52,8 +52,8 @@ static CliOptions ParseArguments(string[] args)
     string? demandPath = null;
     string controllerName = "noop";
     int seed = 42;
-    double tickDurationSeconds = 1.0;
-    double durationSeconds = 100.0;
+    int tickDurationSeconds = 1;
+    int durationTicks = 100;
     string? outputCsvPath = null;
 
     for (int i = 0; i < args.Length; i++)
@@ -103,17 +103,17 @@ static CliOptions ParseArguments(string[] args)
             case "--duration":
             case "-t":
                 string durationRaw = RequireValue();
-                if (!double.TryParse(durationRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out durationSeconds) || durationSeconds <= 0)
+                if (!int.TryParse(durationRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out durationTicks) || durationTicks <= 0)
                 {
-                    throw new ArgumentException($"Duration for {flag} must be a positive number: '{durationRaw}'.");
+                    throw new ArgumentException($"Duration for {flag} must be a positive integer: '{durationRaw}'.");
                 }
                 break;
 
             case "--tick":
                 string tickRaw = RequireValue();
-                if (!double.TryParse(tickRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out tickDurationSeconds) || tickDurationSeconds <= 0)
+                if (!int.TryParse(tickRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out tickDurationSeconds) || tickDurationSeconds <= 0)
                 {
-                    throw new ArgumentException($"Tick duration for {flag} must be a positive number: '{tickRaw}'.");
+                    throw new ArgumentException($"Tick duration for {flag} must be a positive integer: '{tickRaw}'.");
                 }
                 break;
 
@@ -133,7 +133,7 @@ static CliOptions ParseArguments(string[] args)
         ControllerName: controllerName,
         Seed: seed,
         TickDurationSeconds: tickDurationSeconds,
-        DurationSeconds: durationSeconds,
+        DurationTicks: durationTicks,
         OutputCsvPath: outputCsvPath
     );
 }
@@ -146,7 +146,7 @@ static void PrintSummary(SimulationResult result, string controllerName)
     Console.WriteLine("TrafficVillage — simulation complete");
     Console.WriteLine("--------------------------------------------------");
     Console.WriteLine($"  Controller:            {controllerName}");
-    Console.WriteLine($"  Duration:              {result.DurationSeconds.ToString("F1", inv)} s");
+    Console.WriteLine($"  Duration:              {result.DurationSeconds.ToString(inv)} s");
     Console.WriteLine($"  Seed:                  {result.Seed}");
     Console.WriteLine("--------------------------------------------------");
     Console.WriteLine($"  Total vehicles exited: {m.TotalVehiclesExited}");
@@ -182,8 +182,8 @@ static void AppendResultToCsv(string path, CliOptions options, SimulationResult 
     writer.WriteLine(string.Join(",",
         options.ControllerName,
         result.Seed.ToString(inv),
-        result.DurationSeconds.ToString("F2", inv),
-        options.TickDurationSeconds.ToString("F2", inv),
+        result.DurationSeconds.ToString(inv),
+        options.TickDurationSeconds.ToString(inv),
         m.TotalVehiclesExited.ToString(inv),
         m.ThroughputPerHour.ToString("F2", inv),
         m.AverageWaitTimeSeconds.ToString("F2", inv),
@@ -206,8 +206,8 @@ static void PrintHelp()
           -d, --demand <path>       Path to traffic demand profile file
           -c, --controller <name>   Traffic controller algorithm (default: noop)
           -s, --seed <int>          Random seed for reproducibility (default: 42)
-          -t, --duration <seconds>  Simulation duration in seconds (default: 100)
-              --tick <seconds>      Single tick duration in seconds (default: 1.0)
+          -t, --duration <ticks>    Simulation duration in ticks (default: 100)
+              --tick <seconds>      Single tick duration in seconds (default: 1)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
         """);
