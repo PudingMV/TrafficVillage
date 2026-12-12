@@ -57,7 +57,9 @@ public sealed class AppOrchestrator
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "noop",
-            "simpletimer"
+            "simpletimer",
+            "ticket",
+            "priority"
         };
 
     public static AppOrchestrator CreateFromOptions(CliOptions options)
@@ -121,6 +123,10 @@ public sealed class AppOrchestrator
                 ITrafficController (_) => new NoOpController()),
             "simpletimer" => network.Intersections.ToDictionary(intersection => intersection.Id,
                 ITrafficController (intersection) => new SimpleTimerController(intersection)),
+            "ticket" => network.Intersections.ToDictionary(intersection => intersection.Id,
+                ITrafficController (intersection) => new TicketRoundRobinController(intersection)),
+            "priority" => network.Intersections.ToDictionary(intersection => intersection.Id,
+                ITrafficController (intersection) => new DynamicPriorityController(intersection)),
             _ => throw new ArgumentException($"Unknown controller: {name}", nameof(name))
         };
     }
