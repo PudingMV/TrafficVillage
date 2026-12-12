@@ -6,4 +6,5 @@ public sealed record SimulationMetrics(
     int MaxQueueLength,
     int TotalVehiclesExited,
     double ThroughputPerHour,
-    double AverageStopCount);
+    double AverageStopCount,
+    int VehiclesStillInNetwork = 0);

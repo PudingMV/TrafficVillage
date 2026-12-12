@@ -142,4 +142,46 @@ public class StandardMetricsCollectorTests
 
         metrics.MaxQueueLength.Should().Be(5);
     }
+
+    [Fact]
+    public void Finalize_ShouldCountVehiclesStillInNetwork_WhenTheyNeverExit()
+    {
+        var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
+        var v1 = new FakeVehicle(new VehicleId("v1"), waitTime: 2);
+        var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 5);
+
+        collector.OnTick(new NetworkState(
+            CurrentTimeSeconds: 10.0,
+            Vehicles: [v1, v2],
+            Intersections: new Dictionary<NodeId, IntersectionState>()));
+        collector.OnVehicleExited(v1);
+
+        var metrics = collector.Finalize();
+
+        metrics.TotalVehiclesExited.Should().Be(1);
+        metrics.VehiclesStillInNetwork.Should().Be(1);
+    }
+
+    [Fact]
+    public void Finalize_ShouldNotRoundMetricsPrematurely_AndShouldConvertTicksToSeconds()
+    {
+        var collector = new StandardMetricsCollector(tickDurationSeconds: 0.5);
+        var v1 = new FakeVehicle(new VehicleId("v1"), waitTime: 1);
+        var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 1);
+        var v3 = new FakeVehicle(new VehicleId("v3"), waitTime: 2);
+
+        collector.OnTick(new NetworkState(
+            CurrentTimeSeconds: 10.0,
+            Vehicles: [v1, v2, v3],
+            Intersections: new Dictionary<NodeId, IntersectionState>()));
+        collector.OnVehicleExited(v1);
+        collector.OnVehicleExited(v2);
+        collector.OnVehicleExited(v3);
+
+        var metrics = collector.Finalize();
+
+        metrics.AverageWaitTimeSeconds.Should().BeApproximately(2.0 / 3.0, precision: 1e-9);
+        metrics.P95WaitTimeSeconds.Should().Be(1.0);
+        metrics.VehiclesStillInNetwork.Should().Be(0);
+    }
 }

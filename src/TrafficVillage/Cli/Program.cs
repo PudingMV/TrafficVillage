@@ -10,26 +10,43 @@ if (args.Contains("--help") || args.Contains("-h"))
 
 try
 {
-    CliOptions options = ParseArguments(args);
+    ParsedCliArgs parsedArgs = ParseArguments(args);
+
+    if (parsedArgs.RunExperiment)
+    {
+        string csvPath = parsedArgs.Options.OutputCsvPath ?? "results/experiment.csv";
+      
+        var results = AppOrchestrator.RunExperiment(
+            controllers: AppOrchestrator.SupportedControllers.ToList(),
+            seeds: [1, 2, 3, 4, 5],
+            durationTicks: parsedArgs.Options.DurationTicks,
+            tickDurationSeconds: parsedArgs.Options.TickDurationSeconds,
+            mapPath: parsedArgs.Options.MapPath,
+            demandPath: parsedArgs.Options.DemandPath,
+            outputCsvPath: csvPath);
+
+        Console.WriteLine($"Experiment complete ({results.Count} runs). Saved to: {parsedArgs.Options.OutputCsvPath}");
+        return 0;
+    }
 
     Console.WriteLine("TrafficVillage - starting simulation...");
-    Console.WriteLine($"  Map:        {options.MapPath ?? "(default)"}");
-    Console.WriteLine($"  Demand:     {options.DemandPath ?? "(default)"}");
-    Console.WriteLine($"  Controller: {options.ControllerName}");
-    Console.WriteLine($"  Seed:       {options.Seed}");
-    Console.WriteLine($"  Duration:   {options.DurationTicks} ticks " +
-    $"(tick: {options.TickDurationSeconds}s)");
+    Console.WriteLine($"  Map:        {parsedArgs.Options.MapPath ?? "(default)"}");
+    Console.WriteLine($"  Demand:     {parsedArgs.Options.DemandPath ?? "(default)"}");
+    Console.WriteLine($"  Controller: {parsedArgs.Options.ControllerName}");
+    Console.WriteLine($"  Seed:       {parsedArgs.Options.Seed}");
+    Console.WriteLine($"  Duration:   {parsedArgs.Options.DurationTicks} ticks " +
+    $"(tick: {parsedArgs.Options.TickDurationSeconds}s)");
     Console.WriteLine();
 
-    AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(options);
+    AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(parsedArgs.Options);
     SimulationResult result = orchestrator.Run();
 
-    PrintSummary(result, options.ControllerName);
+    PrintSummary(result, parsedArgs.Options.ControllerName);
 
-    if (!string.IsNullOrWhiteSpace(options.OutputCsvPath))
+    if (!string.IsNullOrWhiteSpace(parsedArgs.Options.OutputCsvPath))
     {
-        AppendResultToCsv(options.OutputCsvPath, options, result);
-        Console.WriteLine($"Results saved to: {options.OutputCsvPath}");
+        AppendResultToCsv(parsedArgs.Options.OutputCsvPath, parsedArgs.Options, result);
+        Console.WriteLine($"Results saved to: {parsedArgs.Options.OutputCsvPath}");
     }
 
     return 0;
@@ -46,7 +63,7 @@ catch (Exception ex)
     return 1;
 }
 
-static CliOptions ParseArguments(string[] args)
+static ParsedCliArgs ParseArguments(string[] args)
 {
     string? mapPath = null;
     string? demandPath = null;
@@ -55,6 +72,7 @@ static CliOptions ParseArguments(string[] args)
     int tickDurationSeconds = 1;
     int durationTicks = 100;
     string? outputCsvPath = null;
+    bool runExperiment = false;
 
     for (int i = 0; i < args.Length; i++)
     {
@@ -122,19 +140,26 @@ static CliOptions ParseArguments(string[] args)
                 outputCsvPath = RequireValue();
                 break;
 
+            case "--experiment":
+            case "-e":
+                runExperiment = true;
+                break;
+
             default:
                 throw new ArgumentException($"Unknown option: '{flag}'.");
         }
     }
 
-    return new CliOptions(
-        MapPath: mapPath,
-        DemandPath: demandPath,
-        ControllerName: controllerName,
-        Seed: seed,
-        TickDurationSeconds: tickDurationSeconds,
-        DurationTicks: durationTicks,
-        OutputCsvPath: outputCsvPath
+    return new ParsedCliArgs(
+        new CliOptions(
+            MapPath: mapPath,
+            DemandPath: demandPath,
+            ControllerName: controllerName,
+            Seed: seed,
+            TickDurationSeconds: tickDurationSeconds,
+            DurationTicks: durationTicks,
+            OutputCsvPath: outputCsvPath),
+        RunExperiment: runExperiment
     );
 }
 
@@ -212,3 +237,5 @@ static void PrintHelp()
           -h, --help                Show this help message
         """);
 }
+
+file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment);
