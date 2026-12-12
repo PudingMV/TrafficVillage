@@ -21,14 +21,14 @@ public sealed class ExperimentRunnerTests
         var runner = new ExperimentRunner((controller, config) =>
         {
             recordedCalls.Add((controller, config));
-            return CreateDummyResult(config.Seed, config.DurationSeconds);
+            return CreateDummyResult(config.Seed, (long)config.DurationTicks * config.TickDurationSeconds);
         });
 
         var plan = new ExperimentPlan(
             Controllers: ["noop", "simpletimer"],
             Seeds: [10, 20, 30],
-            DurationSeconds: 600.0,
-            TickDurationSeconds: 0.5);
+            DurationTicks: 600,
+            TickDurationSeconds: 2);
 
         var results = runner.Run(plan);
 
@@ -44,8 +44,8 @@ public sealed class ExperimentRunnerTests
             ("simpletimer", 30));
 
         recordedCalls.Should().OnlyContain(c =>
-            c.Config.DurationSeconds == 600.0 &&
-            c.Config.TickDurationSeconds == 0.5);
+            c.Config.DurationTicks == 600 &&
+            c.Config.TickDurationSeconds == 2);
 
         results.Should().OnlyContain(r => r.WallTime >= TimeSpan.Zero);
     }
@@ -73,7 +73,7 @@ public sealed class ExperimentRunnerTests
                     ControllerName: "simpletimer",
                     Result: new SimulationResult(
                         Seed: 42,
-                        DurationSeconds: 1800.0,
+                        DurationSeconds: 1800,
                         Metrics: metrics),
                     WallTime: TimeSpan.FromMilliseconds(15.4))
             };
@@ -100,7 +100,7 @@ public sealed class ExperimentRunnerTests
         }
     }
 
-    private static SimulationResult CreateDummyResult(int seed, double durationSeconds) =>
+    private static SimulationResult CreateDummyResult(int seed, long durationSeconds) =>
         new(
             Seed: seed,
             DurationSeconds: durationSeconds,

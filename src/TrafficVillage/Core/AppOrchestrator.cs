@@ -138,13 +138,13 @@ public sealed class AppOrchestrator
     public static IReadOnlyList<ExperimentRunResult> RunExperiment(
         IReadOnlyList<string> controllers,
         IReadOnlyList<int> seeds,
-        double durationSeconds,
-        double tickDurationSeconds = 1.0,
+        int durationTicks,
+        int tickDurationSeconds = 1,
         string? mapPath = null,
         string? demandPath = null,
         string? outputCsvPath = null)
     {
-        var plan = new ExperimentPlan(controllers, seeds, durationSeconds, tickDurationSeconds);
+        var plan = new ExperimentPlan(controllers, seeds, durationTicks, tickDurationSeconds);
 
         var runner = new ExperimentRunner((controller, config) =>
         {
@@ -154,7 +154,7 @@ public sealed class AppOrchestrator
                 ControllerName: controller,
                 Seed: config.Seed,
                 TickDurationSeconds: config.TickDurationSeconds,
-                DurationSeconds: config.DurationSeconds,
+                DurationTicks: config.DurationTicks,
                 OutputCsvPath: null
             );
 

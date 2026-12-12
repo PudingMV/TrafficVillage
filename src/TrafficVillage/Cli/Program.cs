@@ -14,8 +14,6 @@ try
 
     if (parsedArgs.RunExperiment)
     {
-        string csvPath = parsedArgs.Options.OutputCsvPath ?? "results/experiment.csv";
-      
         var results = AppOrchestrator.RunExperiment(
             controllers: AppOrchestrator.SupportedControllers.ToList(),
             seeds: [1, 2, 3, 4, 5],
@@ -23,7 +21,7 @@ try
             tickDurationSeconds: parsedArgs.Options.TickDurationSeconds,
             mapPath: parsedArgs.Options.MapPath,
             demandPath: parsedArgs.Options.DemandPath,
-            outputCsvPath: csvPath);
+            outputCsvPath: parsedArgs.Options.OutputCsvPath);
 
         Console.WriteLine($"Experiment complete ({results.Count} runs). Saved to: {parsedArgs.Options.OutputCsvPath}");
         return 0;
@@ -71,7 +69,7 @@ static ParsedCliArgs ParseArguments(string[] args)
     int seed = 42;
     int tickDurationSeconds = 1;
     int durationTicks = 100;
-    string? outputCsvPath = null;
+    string? outputCsvPath = "results/experiment.csv";
     bool runExperiment = false;
 
     for (int i = 0; i < args.Length; i++)

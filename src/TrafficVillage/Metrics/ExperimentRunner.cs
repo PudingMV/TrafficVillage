@@ -7,8 +7,8 @@ namespace TrafficVillage.Metrics;
 public sealed record ExperimentPlan(
     IReadOnlyList<string> Controllers,
     IReadOnlyList<int> Seeds,
-    double DurationSeconds,
-    double TickDurationSeconds = 1.0);
+    int DurationTicks,
+    int TickDurationSeconds = 1);
 
 public sealed record ExperimentRunResult(
     string ControllerName,
@@ -35,7 +35,7 @@ public sealed class ExperimentRunner
                 var config = new SimulationConfig(
                     Seed: seed,
                     TickDurationSeconds: plan.TickDurationSeconds,
-                    DurationSeconds: plan.DurationSeconds);
+                    DurationTicks: plan.DurationTicks);
 
                 var sw = Stopwatch.StartNew();
                 SimulationResult simResult = _runSimulation(controller, config);
