@@ -64,13 +64,45 @@ public sealed class FakeFourWay : IRoadNetwork, IRoutePlanner
             A, movements, phases, [NorthSouth, EastWest, NorthSouthLeft, EastWestLeft]);
     }
 
-    public static DemandProfile MorningRush { get; } = new(
-    [
-        new OdPair(new NodeId("N"), new NodeId("S"), 120),
-        new OdPair(new NodeId("E"), new NodeId("W"), 80),
-        new OdPair(new NodeId("N"), new NodeId("W"), 40),
-        new OdPair(new NodeId("E"), new NodeId("S"), 30),
-    ]);
+    public static DemandProfile MorningRush { get; } = CreateMorningRush();
+
+    private static DemandProfile CreateMorningRush()
+    {
+        var n = new NodeId("N");
+        var s = new NodeId("S");
+        var e = new NodeId("E");
+        var w = new NodeId("W");
+
+        var ticks = new IReadOnlyList<DemandTripRequest>[600];
+        for (var i = 0; i < ticks.Length; i++)
+        {
+            var tick = i + 1;
+            var trips = new List<DemandTripRequest>();
+            if (tick % 10 == 1)
+            {
+                trips.Add(new DemandTripRequest(n, s));
+            }
+
+            if (tick % 15 == 1)
+            {
+                trips.Add(new DemandTripRequest(e, w));
+            }
+
+            if (tick % 30 == 5)
+            {
+                trips.Add(new DemandTripRequest(n, w));
+            }
+
+            if (tick % 40 == 5)
+            {
+                trips.Add(new DemandTripRequest(e, s));
+            }
+
+            ticks[i] = trips;
+        }
+
+        return new DemandProfile(ticks);
+    }
 
     public IReadOnlyList<Node> Nodes { get; }
 
@@ -88,16 +120,15 @@ public sealed class FakeFourWay : IRoadNetwork, IRoutePlanner
     public IntersectionDefinition? GetIntersection(NodeId id) =>
         id == A ? Intersection : null;
 
-    public IReadOnlyList<EdgeId> FindRoute(NodeId origin, NodeId destination)
+    public IReadOnlyList<Edge> FindRoute(NodeId origin, NodeId destination)
     {
         if (origin == destination || origin == A || destination == A)
         {
             return [];
         }
 
-        var into = EdgeInto(origin.Value);
-        var outOf = EdgeOutOf(destination.Value);
-        if (!_edges.ContainsKey(into) || !_edges.ContainsKey(outOf))
+        if (!_edges.TryGetValue(EdgeInto(origin.Value), out var into)
+            || !_edges.TryGetValue(EdgeOutOf(destination.Value), out var outOf))
         {
             return [];
         }
@@ -105,13 +136,13 @@ public sealed class FakeFourWay : IRoadNetwork, IRoutePlanner
         return [into, outOf];
     }
 
-    public NetworkState InitialState(double timeSeconds = 0)
+    public NetworkState InitialState(int currentTick = 0)
     {
         var queues = Intersection.Movements.ToDictionary(m => m.Id, _ => 0);
         var junction = new IntersectionState(A, NorthSouth, PhaseState.Green, 0, queues);
 
         return new NetworkState(
-            timeSeconds,
+            currentTick,
             [],
             new Dictionary<NodeId, IntersectionState> { [A] = junction });
     }
@@ -133,6 +164,6 @@ public sealed class FakeFourWay : IRoadNetwork, IRoutePlanner
         new(
             id,
             movementIds.Select(m => new MovementId(m)).ToList(),
-            MinGreenSeconds: 10,
-            MaxGreenSeconds: 60);
+            MinGreenTicks: 10,
+            MaxGreenTicks: 60);
 }

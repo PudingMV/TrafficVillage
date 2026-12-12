@@ -2,5 +2,5 @@ namespace TrafficVillage.Model;
 
 public sealed record SimulationResult(
     SimulationMetrics Metrics,
-    double DurationSeconds,
+    long DurationSeconds,
     int Seed);

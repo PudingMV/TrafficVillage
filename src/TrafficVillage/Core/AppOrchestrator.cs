@@ -4,6 +4,7 @@ using TrafficVillage.Model;
 using TrafficVillage.Simulation;
 using TrafficVillage.Simulation.Controllers;
 using TrafficVillage.Simulation.Engine.RoadNetwork;
+using TrafficVillage.Simulation.Engine.Traffic;
 
 namespace TrafficVillage.Core;
 
@@ -17,8 +18,8 @@ public sealed record CliOptions(
     string? DemandPath,
     string ControllerName,
     int Seed,
-    double TickDurationSeconds,
-    double DurationSeconds,
+    int TickDurationSeconds,
+    int DurationTicks,
     string? OutputCsvPath
 );
 
@@ -50,23 +51,20 @@ public sealed class AppOrchestrator
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1.0, DurationSeconds: 100.0));
+            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 100));
 
     public static readonly IReadOnlySet<string> SupportedControllers =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "noop",
-            "simpletimer"
+            "simpletimer",
+            "ticket",
+            "priority"
         };
 
     public static AppOrchestrator CreateFromOptions(CliOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-
-        if (options.DemandPath is not null)
-        {
-            throw new NotImplementedException("Loading custom demand profiles (--demand) is not implemented yet");
-        }
 
         if (!SupportedControllers.Contains(options.ControllerName))
         {
@@ -78,7 +76,7 @@ public sealed class AppOrchestrator
         var config = new SimulationConfig(
             Seed: options.Seed,
             TickDurationSeconds: options.TickDurationSeconds,
-            DurationSeconds: options.DurationSeconds
+            DurationTicks: options.DurationTicks
         );
 
         var network = options.MapPath is not null
@@ -87,7 +85,13 @@ public sealed class AppOrchestrator
 
         var simulation = new SimulationManager(network);
 
-        var demand = DemandGenerator.GenerateRandom(network.Nodes.Values, options.Seed);
+        var demand = options.DemandPath is not null
+            ? new JsonDemandLoader().Load(options.DemandPath)
+            : DemandGenerator.GenerateRandom(
+                network.Nodes.Values,
+                options.DurationTicks,
+                options.TickDurationSeconds,
+                options.Seed);
 
         var controllers = CreateControllers(options.ControllerName, simulation.Network);
 
@@ -119,6 +123,10 @@ public sealed class AppOrchestrator
                 ITrafficController (_) => new NoOpController()),
             "simpletimer" => network.Intersections.ToDictionary(intersection => intersection.Id,
                 ITrafficController (intersection) => new SimpleTimerController(intersection)),
+            "ticket" => network.Intersections.ToDictionary(intersection => intersection.Id,
+                ITrafficController (intersection) => new TicketRoundRobinController(intersection)),
+            "priority" => network.Intersections.ToDictionary(intersection => intersection.Id,
+                ITrafficController (intersection) => new DynamicPriorityController(intersection)),
             _ => throw new ArgumentException($"Unknown controller: {name}", nameof(name))
         };
     }

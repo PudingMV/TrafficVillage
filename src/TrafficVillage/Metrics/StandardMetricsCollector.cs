@@ -10,15 +10,16 @@ public sealed class StandardMetricsCollector : IMetricsCollector
         public bool WasWaiting { get; set; }
         public int StopCount { get; set; }
     }
-    private readonly double _tickDurationSeconds;
+    private readonly int _tickDurationSeconds;
     private readonly List<int> _exitedStopCounts = [];
     private readonly List<int> _exitedWaitTicks = [];
     private readonly Dictionary<VehicleId, VehicleTracker> _trackers = [];
 
-    private int _maxQueueLength;
-    private double _lastTimeSeconds;
 
-    public StandardMetricsCollector(double tickDurationSeconds)
+    private int _maxQueueLength;
+    private int _lastTick;
+
+    public StandardMetricsCollector(int tickDurationSeconds)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickDurationSeconds);
         _tickDurationSeconds = tickDurationSeconds;
@@ -26,7 +27,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
     public void OnTick(NetworkState state)
     {
-        _lastTimeSeconds = state.CurrentTimeSeconds;
+        _lastTick = state.CurrentTick;
 
         foreach (var intersection in state.Intersections.Values)
         {
@@ -77,7 +78,8 @@ public sealed class StandardMetricsCollector : IMetricsCollector
     {
         int exitedCount = _exitedWaitTicks.Count;
         int stillInNetwork = _trackers.Count;
-        double simulatedHours = _lastTimeSeconds / 3600.0;
+        double simulatedHours = ((long)_lastTick * _tickDurationSeconds) / 3600.0;
+
 
         double avgWaitSeconds, p95WaitSeconds, avgStops, throughput;
 

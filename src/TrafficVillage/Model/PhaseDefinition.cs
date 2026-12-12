@@ -6,5 +6,5 @@ namespace TrafficVillage.Model;
 public sealed record PhaseDefinition(
     PhaseId Id,
     IReadOnlyList<MovementId> GreenMovements,
-    double MinGreenSeconds,
-    double MaxGreenSeconds);
+    int MinGreenTicks,
+    int MaxGreenTicks);
