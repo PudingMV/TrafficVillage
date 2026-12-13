@@ -1,0 +1,42 @@
+{
+  "nodes": [
+    { "id": "N0", "kind": "Entry", "armOrder": ["N3"] },
+    { "id": "N1", "kind": "Entry", "armOrder": ["N4"] },
+    { "id": "N2", "kind": "Entry", "armOrder": ["N3"] },
+    { "id": "N3", "kind": "Intersection", "armOrder": ["N2", "N7", "N4", "N0"] },
+    { "id": "N4", "kind": "Intersection", "armOrder": ["N3", "N8", "N5", "N1"] },
+    { "id": "N5", "kind": "Entry", "armOrder": ["N4"] },
+    { "id": "N6", "kind": "Entry", "armOrder": ["N7"] },
+    { "id": "N7", "kind": "Intersection", "armOrder": ["N6", "N10", "N8", "N3"] },
+    { "id": "N8", "kind": "Intersection", "armOrder": ["N7", "N11", "N9", "N4"] },
+    { "id": "N9", "kind": "Entry", "armOrder": ["N8"] },
+    { "id": "N10", "kind": "Entry", "armOrder": ["N7"] },
+    { "id": "N11", "kind": "Entry", "armOrder": ["N8"] }
+  ],
+  "edges": [
+    { "from": "N0", "to": "N3", "length": 10 },
+    { "from": "N1", "to": "N4", "length": 10 },
+    { "from": "N2", "to": "N3", "length": 10 },
+    { "from": "N3", "to": "N0", "length": 10 },
+    { "from": "N3", "to": "N2", "length": 10 },
+    { "from": "N3", "to": "N4", "length": 12 },
+    { "from": "N3", "to": "N7", "length": 14 },
+    { "from": "N4", "to": "N1", "length": 10 },
+    { "from": "N4", "to": "N3", "length": 12 },
+    { "from": "N4", "to": "N5", "length": 10 },
+    { "from": "N4", "to": "N8", "length": 12 },
+    { "from": "N5", "to": "N4", "length": 10 },
+    { "from": "N6", "to": "N7", "length": 10 },
+    { "from": "N7", "to": "N3", "length": 14 },
+    { "from": "N7", "to": "N6", "length": 10 },
+    { "from": "N7", "to": "N8", "length": 12 },
+    { "from": "N7", "to": "N10", "length": 10 },
+    { "from": "N8", "to": "N4", "length": 12 },
+    { "from": "N8", "to": "N7", "length": 12 },
+    { "from": "N8", "to": "N9", "length": 10 },
+    { "from": "N8", "to": "N11", "length": 10 },
+    { "from": "N9", "to": "N8", "length": 10 },
+    { "from": "N10", "to": "N7", "length": 10 },
+    { "from": "N11", "to": "N8", "length": 10 }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    { "id": "N0", "kind": "Entry", "armOrder": ["N2"] },
+    { "id": "N1", "kind": "Entry", "armOrder": ["N2"] },
+    { "id": "N2", "kind": "Intersection", "armOrder": ["N1", "N4", "N3", "N0"] },
+    { "id": "N3", "kind": "Entry", "armOrder": ["N2"] },
+    { "id": "N4", "kind": "Entry", "armOrder": ["N2"] }
+  ],
+  "edges": [
+    { "from": "N0", "to": "N2", "length": 10 },
+    { "from": "N1", "to": "N2", "length": 10 },
+    { "from": "N2", "to": "N0", "length": 10 },
+    { "from": "N2", "to": "N1", "length": 10 },
+    { "from": "N2", "to": "N3", "length": 10 },
+    { "from": "N2", "to": "N4", "length": 10 },
+    { "from": "N3", "to": "N2", "length": 10 },
+    { "from": "N4", "to": "N2", "length": 10 }
+  ]
+}
