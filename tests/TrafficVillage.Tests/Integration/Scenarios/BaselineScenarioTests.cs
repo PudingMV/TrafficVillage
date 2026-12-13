@@ -80,7 +80,7 @@ public class BaselineScenarioTests
         result.Metrics.TotalVehiclesExited.Should().BeGreaterThan(0);
     }
 
-    private static string FindResourceMapPath(string mapFileName)
+    internal static string FindResourceMapPath(string mapFileName)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TrafficVillage.sln")))
