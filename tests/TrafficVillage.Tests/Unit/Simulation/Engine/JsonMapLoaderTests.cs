@@ -7,6 +7,7 @@ namespace TrafficVillage.Tests.Simulation.Engine;
 public sealed class JsonMapLoaderTests : IDisposable
 {
     private readonly List<string> _tempFiles = [];
+    private readonly List<string> _tempDirs = [];
 
     public void Dispose()
     {
@@ -15,6 +16,14 @@ public sealed class JsonMapLoaderTests : IDisposable
             if (File.Exists(file))
             {
                 File.Delete(file);
+            }
+        }
+
+        foreach (var dir in _tempDirs)
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
             }
         }
     }
@@ -74,7 +83,7 @@ public sealed class JsonMapLoaderTests : IDisposable
     [InlineData("""{ "nodes": [null], "edges": [] }""")]
     [InlineData("""{ "nodes": [{ "id": " ", "kind": "Entry" }], "edges": [] }""")]
     [InlineData("""{ "nodes": [{ "id": "A", "kind": "UnknownKind" }], "edges": [] }""")]
-    [InlineData("""{ "nodes": [{ "id": "A", "kind": 0 }], "edges": [] }""")]
+    [InlineData("""{ "nodes": [{ "id": "A", "kind": 99 }], "edges": [] }""")]
     [InlineData("""{ "nodes": [{ "id": "A", "kind": "Entry" }, { "id": "A", "kind": "Entry" }], "edges": [] }""")]
     [InlineData("""{ "nodes": [{ "id": "A", "kind": "Intersection", "armOrder": [""] }], "edges": [] }""")]
     [InlineData("""{ "nodes": [{ "id": "A", "kind": "Entry" }], "edges": [null] }""")]
@@ -94,6 +103,39 @@ public sealed class JsonMapLoaderTests : IDisposable
         var act = () => JsonMapLoader.Load(path);
 
         act.Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
+    public void Save_and_Load_roundtrip_creates_directory_and_preserves_network()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"map-save-{Guid.NewGuid():N}");
+        _tempDirs.Add(tempDir);
+        var path = Path.Combine(tempDir, "nested", "map.json");
+        var original = RoadNetwork.GenerateRandom(8, seed: 42);
+
+        JsonMapLoader.Save(path, original);
+        var loaded = JsonMapLoader.Load(path);
+
+        loaded.Nodes.Keys.Should().BeEquivalentTo(original.Nodes.Keys);
+        foreach (var (id, node) in original.Nodes)
+        {
+            var loadedNode = loaded.Nodes[id];
+            loadedNode.Kind.Should().Be(node.Kind);
+            loadedNode.ArmOrder.Should().Equal(node.ArmOrder);
+            loadedNode.OutgoingEdges.Should().BeEquivalentTo(node.OutgoingEdges);
+        }
+    }
+
+    [Fact]
+    public void Save_null_arguments_throw_ArgumentNullException()
+    {
+        var network = RoadNetwork.GenerateRandom(4, seed: 1);
+
+        var actPath = () => JsonMapLoader.Save(null!, network);
+        var actNetwork = () => JsonMapLoader.Save("map.json", null!);
+
+        actPath.Should().Throw<ArgumentNullException>();
+        actNetwork.Should().Throw<ArgumentNullException>();
     }
 
     private string WriteTempFile(string content)

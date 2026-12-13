@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace TrafficVillage.Model;
 
 /// <summary>
 /// Type of node
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<NodeKind>))]
 public enum NodeKind
 {
     /// <summary>

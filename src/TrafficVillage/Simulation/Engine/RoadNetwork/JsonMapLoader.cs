@@ -1,19 +1,13 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using TrafficVillage.Model;
 
 namespace TrafficVillage.Simulation.Engine.RoadNetwork;
 
 /// <summary>
-/// Loads a road network map from a JSON file.
+/// Loads and saves road network maps from/to JSON files.
 /// </summary>
 public sealed class JsonMapLoader : IMapLoader
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerOptions.Web)
-    {
-        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
-    };
-
     public static RoadNetwork Load(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -23,7 +17,7 @@ public sealed class JsonMapLoader : IMapLoader
         RoadNetworkDto? dto;
         try
         {
-            dto = JsonSerializer.Deserialize<RoadNetworkDto>(json, SerializerOptions);
+            dto = JsonSerializer.Deserialize<RoadNetworkDto>(json, JsonSerializerOptions.Web);
         }
         catch (JsonException ex)
         {
@@ -36,6 +30,21 @@ public sealed class JsonMapLoader : IMapLoader
         }
 
         return RoadNetwork.FromDto(dto);
+    }
+
+    public static void Save(string path, RoadNetwork network)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(network);
+
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(network.ToDto(), JsonSerializerOptions.Web) + "\n";
+        File.WriteAllText(path, json);
     }
 
     IRoadNetwork IMapLoader.Load(string path) => Load(path);
