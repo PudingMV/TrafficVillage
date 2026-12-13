@@ -4,13 +4,17 @@ namespace TrafficVillage.Metrics;
 
 public sealed class StandardMetricsCollector : IMetricsCollector
 {
+    private sealed class VehicleTracker
+    {
+        public int LastWaitTicks { get; set; }
+        public bool WasWaiting { get; set; }
+        public int StopCount { get; set; }
+    }
     private readonly int _tickDurationSeconds;
     private readonly List<int> _exitedStopCounts = [];
-    private readonly List<long> _exitedWaitTimesSeconds = [];
+    private readonly List<int> _exitedWaitTicks = [];
+    private readonly Dictionary<VehicleId, VehicleTracker> _trackers = [];
 
-    private readonly Dictionary<VehicleId, int> _lastWaitTicks = [];
-    private readonly Dictionary<VehicleId, bool> _wasWaiting = [];
-    private readonly Dictionary<VehicleId, int> _activeStopCounts = [];
 
     private int _maxQueueLength;
     private int _lastTick;
@@ -37,45 +41,58 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
         foreach (var vehicle in state.Vehicles)
         {
-            int prevWait = _lastWaitTicks.GetValueOrDefault(vehicle.Id, 0);
-            bool isWaitingNow = vehicle.WaitTime > prevWait;
-            bool wasWaitingBefore = _wasWaiting.GetValueOrDefault(vehicle.Id, false);
+            if (!_trackers.TryGetValue(vehicle.Id, out var tracker))
+            {
+                tracker = new VehicleTracker();
+                _trackers[vehicle.Id] = tracker;
+            }
 
-            if (isWaitingNow && !wasWaitingBefore)
-                _activeStopCounts[vehicle.Id] = _activeStopCounts.GetValueOrDefault(vehicle.Id, 0) + 1;
+            bool isWaitingNow = vehicle.WaitTime > tracker.LastWaitTicks;
+            if (isWaitingNow && !tracker.WasWaiting)
+            {
+                tracker.StopCount++;
+            }
 
-            _lastWaitTicks[vehicle.Id] = vehicle.WaitTime;
-            _wasWaiting[vehicle.Id] = isWaitingNow;
+            tracker.LastWaitTicks = vehicle.WaitTime;
+            tracker.WasWaiting = isWaitingNow;
         }
     }
 
     public void OnVehicleExited(IVehicle vehicle)
     {
-        _exitedWaitTimesSeconds.Add((long)vehicle.WaitTime * _tickDurationSeconds);
-        _exitedStopCounts.Add(_activeStopCounts.GetValueOrDefault(vehicle.Id, 0));
+        _exitedWaitTicks.Add(vehicle.WaitTime);
 
-        _lastWaitTicks.Remove(vehicle.Id);
-        _wasWaiting.Remove(vehicle.Id);
-        _activeStopCounts.Remove(vehicle.Id);
+        int stopCount;
+        if (_trackers.Remove(vehicle.Id, out var tracker))
+        {
+            stopCount = tracker.StopCount;
+        }
+        else
+        {
+            stopCount = 0;
+        }
+        _exitedStopCounts.Add(stopCount);
     }
 
     public SimulationMetrics Finalize()
     {
-        int exitedCount = _exitedWaitTimesSeconds.Count;
+        int exitedCount = _exitedWaitTicks.Count;
+        int stillInNetwork = _trackers.Count;
         double simulatedHours = ((long)_lastTick * _tickDurationSeconds) / 3600.0;
 
-        double avgWait, p95Wait, avgStops, throughput;
+
+        double avgWaitSeconds, p95WaitSeconds, avgStops, throughput;
 
         if (exitedCount > 0)
         {
-            avgWait = _exitedWaitTimesSeconds.Average();
-            p95Wait = CalculatePercentile(_exitedWaitTimesSeconds, 0.95);
+            avgWaitSeconds = _exitedWaitTicks.Average() * _tickDurationSeconds;
+            p95WaitSeconds = CalculatePercentile(_exitedWaitTicks, 0.95) * _tickDurationSeconds;
             avgStops = _exitedStopCounts.Average();
         }
         else
         {
-            avgWait = 0.0;
-            p95Wait = 0.0;
+            avgWaitSeconds = 0.0;
+            p95WaitSeconds = 0.0;
             avgStops = 0.0;
         }
 
@@ -85,16 +102,17 @@ public sealed class StandardMetricsCollector : IMetricsCollector
             throughput = 0.0;
 
         return new SimulationMetrics(
-            AverageWaitTimeSeconds: Math.Round(avgWait, 2),
-            P95WaitTimeSeconds: Math.Round(p95Wait, 2),
+            AverageWaitTimeSeconds: avgWaitSeconds,
+            P95WaitTimeSeconds: p95WaitSeconds,
             MaxQueueLength: _maxQueueLength,
             TotalVehiclesExited: exitedCount,
-            ThroughputPerHour: Math.Round(throughput, 2),
-            AverageStopCount: Math.Round(avgStops, 2)
+            VehiclesStillInNetwork: stillInNetwork,
+            ThroughputPerHour: throughput,
+            AverageStopCount: avgStops
         );
     }
 
-    private static double CalculatePercentile(List<long> values, double percentile)
+    private static double CalculatePercentile(List<int> values, double percentile)
     {
         var sorted = values.OrderBy(v => v).ToList();
         int index = (int)Math.Ceiling(percentile * sorted.Count) - 1;

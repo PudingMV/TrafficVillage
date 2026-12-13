@@ -21,6 +21,7 @@ public sealed class NullMetricsCollector : IMetricsCollector
             P95WaitTimeSeconds: 0,
             MaxQueueLength: 0,
             TotalVehiclesExited: 0,
+            VehiclesStillInNetwork: 0,
             ThroughputPerHour: 0,
             AverageStopCount: 0);
 }
