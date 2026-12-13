@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using TrafficVillage.Core;
 using TrafficVillage.Model;
@@ -14,14 +15,20 @@ try
 
     if (parsedArgs.RunExperiment)
     {
+        string csvPath = parsedArgs.Options.OutputCsvPath ?? "results/experiment.csv";
+
+        var controllers = AppOrchestrator.SupportedControllers
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         var results = AppOrchestrator.RunExperiment(
-            controllers: AppOrchestrator.SupportedControllers.ToList(),
+            controllers: controllers,
             seeds: [1, 2, 3, 4, 5],
             durationTicks: parsedArgs.Options.DurationTicks,
             tickDurationSeconds: parsedArgs.Options.TickDurationSeconds,
             mapPath: parsedArgs.Options.MapPath,
             demandPath: parsedArgs.Options.DemandPath,
-            outputCsvPath: parsedArgs.Options.OutputCsvPath);
+            outputCsvPath: csvPath);
 
         Console.WriteLine($"Experiment complete ({results.Count} runs). Saved to: {parsedArgs.Options.OutputCsvPath}");
         return 0;
@@ -37,13 +44,20 @@ try
     Console.WriteLine();
 
     AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(parsedArgs.Options);
+    var sw = Stopwatch.StartNew();
     SimulationResult result = orchestrator.Run();
+    sw.Stop();
 
     PrintSummary(result, parsedArgs.Options.ControllerName);
 
     if (!string.IsNullOrWhiteSpace(parsedArgs.Options.OutputCsvPath))
     {
-        AppendResultToCsv(parsedArgs.Options.OutputCsvPath, parsedArgs.Options, result);
+        AppOrchestrator.AppendResultToCsv(
+            parsedArgs.Options.OutputCsvPath,
+            parsedArgs.Options.ControllerName,
+            result,
+            sw.Elapsed,
+            parsedArgs.Options.TickDurationSeconds);
         Console.WriteLine($"Results saved to: {parsedArgs.Options.OutputCsvPath}");
     }
 
@@ -69,7 +83,7 @@ static ParsedCliArgs ParseArguments(string[] args)
     int seed = 42;
     int tickDurationSeconds = 1;
     int durationTicks = 100;
-    string? outputCsvPath = "results/experiment.csv";
+    string? outputCsvPath = null;
     bool runExperiment = false;
 
     for (int i = 0; i < args.Length; i++)
@@ -168,52 +182,18 @@ static void PrintSummary(SimulationResult result, string controllerName)
 
     Console.WriteLine("TrafficVillage — simulation complete");
     Console.WriteLine("--------------------------------------------------");
-    Console.WriteLine($"  Controller:            {controllerName}");
-    Console.WriteLine($"  Duration:              {result.DurationSeconds.ToString(inv)} s");
-    Console.WriteLine($"  Seed:                  {result.Seed}");
+    Console.WriteLine($"  Controller:                {controllerName}");
+    Console.WriteLine($"  Duration:                  {result.DurationSeconds.ToString(inv)} s");
+    Console.WriteLine($"  Seed:                      {result.Seed}");
     Console.WriteLine("--------------------------------------------------");
-    Console.WriteLine($"  Total vehicles exited: {m.TotalVehiclesExited}");
-    Console.WriteLine($"  Throughput:            {m.ThroughputPerHour.ToString("F2", inv)} veh/h");
-    Console.WriteLine($"  Average wait time:     {m.AverageWaitTimeSeconds.ToString("F2", inv)} s");
-    Console.WriteLine($"  P95 wait time:         {m.P95WaitTimeSeconds.ToString("F2", inv)} s");
-    Console.WriteLine($"  Max queue length:      {m.MaxQueueLength} veh");
-    Console.WriteLine($"  Average stop count:    {m.AverageStopCount.ToString("F2", inv)} stops/veh");
+    Console.WriteLine($"  Total vehicles exited:     {m.TotalVehiclesExited}");
+    Console.WriteLine($"  Vehicles still in network: {m.VehiclesStillInNetwork}");
+    Console.WriteLine($"  Throughput:                {m.ThroughputPerHour.ToString("F2", inv)} veh/h");
+    Console.WriteLine($"  Average wait time:         {m.AverageWaitTimeSeconds.ToString("F2", inv)} s");
+    Console.WriteLine($"  P95 wait time:             {m.P95WaitTimeSeconds.ToString("F2", inv)} s");
+    Console.WriteLine($"  Max queue length:          {m.MaxQueueLength} veh");
+    Console.WriteLine($"  Average stop count:        {m.AverageStopCount.ToString("F2", inv)} stops/veh");
     Console.WriteLine("--------------------------------------------------");
-}
-
-static void AppendResultToCsv(string path, CliOptions options, SimulationResult result)
-{
-    var inv = CultureInfo.InvariantCulture;
-    SimulationMetrics m = result.Metrics;
-
-    string? directory = Path.GetDirectoryName(path);
-    if (!string.IsNullOrEmpty(directory))
-        Directory.CreateDirectory(directory);
-
-    bool fileExists = File.Exists(path);
-    using var writer = new StreamWriter(path, append: true);
-
-    if (!fileExists)
-    {
-        writer.WriteLine(
-            "Controller,Seed,DurationSeconds,TickDurationSeconds," +
-            "TotalVehiclesExited,ThroughputPerHour,AverageWaitTimeSeconds," +
-            "P95WaitTimeSeconds,MaxQueueLength,AverageStopCount"
-        );
-    }
-
-    writer.WriteLine(string.Join(",",
-        options.ControllerName,
-        result.Seed.ToString(inv),
-        result.DurationSeconds.ToString(inv),
-        options.TickDurationSeconds.ToString(inv),
-        m.TotalVehiclesExited.ToString(inv),
-        m.ThroughputPerHour.ToString("F2", inv),
-        m.AverageWaitTimeSeconds.ToString("F2", inv),
-        m.P95WaitTimeSeconds.ToString("F2", inv),
-        m.MaxQueueLength.ToString(inv),
-        m.AverageStopCount.ToString("F2", inv))
-    );
 }
 
 static void PrintHelp()
@@ -233,6 +213,7 @@ static void PrintHelp()
               --tick <seconds>      Single tick duration in seconds (default: 1)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
+          -e, --experiment          Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)
         """);
 }
 

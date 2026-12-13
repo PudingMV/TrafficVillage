@@ -170,4 +170,15 @@ public sealed class AppOrchestrator
 
         return results;
     }
+
+    public static void AppendResultToCsv(
+        string path,
+        string controllerName,
+        SimulationResult result,
+        TimeSpan wallTime,
+        int tickDurationSeconds)
+    {
+        var runResult = new ExperimentRunResult(controllerName, result, wallTime, tickDurationSeconds);
+        ExperimentRunner.ExportToCsv(path, [runResult], append: true);
+    }
 }

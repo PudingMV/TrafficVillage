@@ -13,7 +13,8 @@ public sealed record ExperimentPlan(
 public sealed record ExperimentRunResult(
     string ControllerName,
     SimulationResult Result,
-    TimeSpan WallTime);
+    TimeSpan WallTime,
+    int TickDurationSeconds = 1);
 
 public sealed class ExperimentRunner
 {
@@ -41,14 +42,14 @@ public sealed class ExperimentRunner
                 SimulationResult simResult = _runSimulation(controller, config);
                 sw.Stop();
 
-                results.Add(new ExperimentRunResult(controller, simResult, sw.Elapsed));
+                results.Add(new ExperimentRunResult(controller, simResult, sw.Elapsed, plan.TickDurationSeconds));
             }
         }
 
         return results;
     }
 
-    public static void ExportToCsv(string path, IEnumerable<ExperimentRunResult> results)
+    public static void ExportToCsv(string path, IEnumerable<ExperimentRunResult> results, bool append = false)
     {
         var inv = CultureInfo.InvariantCulture;
         string? directory = Path.GetDirectoryName(path);
@@ -57,11 +58,15 @@ public sealed class ExperimentRunner
             Directory.CreateDirectory(directory);
         }
 
-        using var writer = new StreamWriter(path, append: false);
-        writer.WriteLine(
-            "Controller,Seed,DurationSeconds,WallTimeMs," +
-            "TotalVehiclesExited,VehiclesStillInNetwork,ThroughputPerHour," +
-            "AverageWaitTimeSeconds,P95WaitTimeSeconds,MaxQueueLength,AverageStopCount");
+        bool writeHeader = !append || !File.Exists(path);
+        using var writer = new StreamWriter(path, append: append);
+        if (writeHeader)
+        {
+            writer.WriteLine(
+                "Controller,Seed,DurationSeconds,TickDurationSeconds,WallTimeMs," +
+                "TotalVehiclesExited,VehiclesStillInNetwork,ThroughputPerHour," +
+                "AverageWaitTimeSeconds,P95WaitTimeSeconds,MaxQueueLength,AverageStopCount");
+        }
 
         foreach (var run in results)
         {
@@ -70,6 +75,7 @@ public sealed class ExperimentRunner
                 run.ControllerName,
                 run.Result.Seed.ToString(inv),
                 run.Result.DurationSeconds.ToString("F2", inv),
+                run.TickDurationSeconds.ToString(inv),
                 run.WallTime.TotalMilliseconds.ToString("F1", inv),
                 m.TotalVehiclesExited.ToString(inv),
                 m.VehiclesStillInNetwork.ToString(inv),
