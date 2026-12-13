@@ -43,26 +43,16 @@ public class SimulationManagerTests
     [Fact]
     public void Run_advances_time_for_requested_duration()
     {
-        var result = Run(new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 100));
+        var result = Run(new SimulationConfig(Seed: 42, DurationTicks: 100));
 
         result.DurationSeconds.Should().Be(100);
         result.Seed.Should().Be(42);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void Run_throws_when_tick_duration_is_zero_or_negative(int tickDuration)
-    {
-        var act = () => Run(new SimulationConfig(42, tickDuration, 100));
-
-        act.Should().Throw<ArgumentOutOfRangeException>();
-    }
-
     [Fact]
     public void Run_throws_when_duration_is_negative()
     {
-        var act = () => Run(new SimulationConfig(42, 1, -10));
+        var act = () => Run(new SimulationConfig(42, -10));
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -73,7 +63,7 @@ public class SimulationManagerTests
         var network = new FakeFourWay(edgeLengthTicks: 5);
         var metrics = new RecordingMetricsCollector();
         var manager = new SimulationManager(network);
-        var config = new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 600);
+        var config = new SimulationConfig(Seed: 42, DurationTicks: 600);
 
         var result = manager.Run(
             FakeFourWay.MorningRush,
@@ -93,7 +83,7 @@ public class SimulationManagerTests
     public void Run_on_FakeFourWay_is_deterministic_for_same_seed()
     {
         var network = new FakeFourWay(edgeLengthTicks: 5);
-        var config = new SimulationConfig(Seed: 99, TickDurationSeconds: 1, DurationTicks: 300);
+        var config = new SimulationConfig(Seed: 99, DurationTicks: 300);
         var metricsA = new RecordingMetricsCollector();
         var metricsB = new RecordingMetricsCollector();
 
@@ -129,7 +119,7 @@ public class SimulationManagerTests
             DemandProfile.Empty,
             controllers,
             metrics,
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 15));
+            new SimulationConfig(Seed: 42, DurationTicks: 15));
 
         metrics.Snapshots[10].Intersections[FakeFourWay.A].CurrentPhase
             .Should().Be(FakeFourWay.EastWest);
@@ -146,36 +136,11 @@ public class SimulationManagerTests
             demand,
             new Dictionary<NodeId, ITrafficController>(),
             metrics,
-            new SimulationConfig(Seed: 1, TickDurationSeconds: 1, DurationTicks: 10));
+            new SimulationConfig(Seed: 1, DurationTicks: 10));
 
         result.Metrics.TotalVehiclesExited.Should().Be(1);
         result.Metrics.MaxQueueLength.Should().Be(0);
         metrics.ExitedVehicles[0].WaitTime.Should().Be(0);
         metrics.ExitedVehicles[0].RouteTime.Should().Be(6);
-    }
-
-    [Fact]
-    public void Travel_time_in_seconds_is_invariant_to_tick_duration()
-    {
-        var network = new FakeFourWay(edgeLengthTicks: 6);
-        var demand = new DemandProfile([[new DemandTripRequest(new NodeId("N"), new NodeId("S"))]]);
-        var metrics1s = new RecordingMetricsCollector();
-        var metrics2s = new RecordingMetricsCollector();
-
-        new SimulationManager(network).Run(
-            demand,
-            new Dictionary<NodeId, ITrafficController>(),
-            metrics1s,
-            new SimulationConfig(Seed: 1, TickDurationSeconds: 1, DurationTicks: 20));
-
-        new SimulationManager(network).Run(
-            demand,
-            new Dictionary<NodeId, ITrafficController>(),
-            metrics2s,
-            new SimulationConfig(Seed: 1, TickDurationSeconds: 2, DurationTicks: 10));
-
-        metrics1s.ExitedVehicles.Should().HaveCount(1);
-        metrics2s.ExitedVehicles.Should().HaveCount(1);
-        (metrics1s.ExitedVehicles[0].RouteTime * 1).Should().Be(metrics2s.ExitedVehicles[0].RouteTime * 2);
     }
 }

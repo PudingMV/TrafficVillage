@@ -4,7 +4,6 @@ namespace TrafficVillage.Metrics;
 
 public sealed class StandardMetricsCollector : IMetricsCollector
 {
-    private readonly int _tickDurationSeconds;
     private readonly List<int> _exitedStopCounts = [];
     private readonly List<long> _exitedWaitTimesSeconds = [];
 
@@ -14,12 +13,6 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
     private int _maxQueueLength;
     private int _lastTick;
-
-    public StandardMetricsCollector(int tickDurationSeconds)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickDurationSeconds);
-        _tickDurationSeconds = tickDurationSeconds;
-    }
 
     public void OnTick(NetworkState state)
     {
@@ -51,7 +44,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
     public void OnVehicleExited(IVehicle vehicle)
     {
-        _exitedWaitTimesSeconds.Add((long)vehicle.WaitTime * _tickDurationSeconds);
+        _exitedWaitTimesSeconds.Add(vehicle.WaitTime);
         _exitedStopCounts.Add(_activeStopCounts.GetValueOrDefault(vehicle.Id, 0));
 
         _lastWaitTicks.Remove(vehicle.Id);
@@ -62,7 +55,7 @@ public sealed class StandardMetricsCollector : IMetricsCollector
     public SimulationMetrics Finalize()
     {
         int exitedCount = _exitedWaitTimesSeconds.Count;
-        double simulatedHours = ((long)_lastTick * _tickDurationSeconds) / 3600.0;
+        double simulatedHours = _lastTick / 3600.0;
 
         double avgWait, p95Wait, avgStops, throughput;
 

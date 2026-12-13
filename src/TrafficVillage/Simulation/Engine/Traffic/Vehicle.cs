@@ -42,17 +42,15 @@ public sealed class Vehicle : IVehicle
         State = VehicleState.Moving;
     }
 
-    public void AdvanceOnEdge(int stepSeconds = 1)
+    public void AdvanceOnEdge()
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stepSeconds);
-
         if (State != VehicleState.Moving)
         {
             return;
         }
 
         RouteTime++;
-        RemainingEdgeTicks -= stepSeconds;
+        RemainingEdgeTicks--;
         if (RemainingEdgeTicks <= 0)
         {
             RemainingEdgeTicks = 0;

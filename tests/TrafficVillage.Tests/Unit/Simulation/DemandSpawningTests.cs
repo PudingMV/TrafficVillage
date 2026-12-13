@@ -59,7 +59,7 @@ public class DemandSpawningTests
             demand,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
-            new SimulationConfig(Seed: 1, TickDurationSeconds: 1, DurationTicks: 10));
+            new SimulationConfig(Seed: 1, DurationTicks: 10));
 
         act.Should().Throw<ArgumentException>();
     }

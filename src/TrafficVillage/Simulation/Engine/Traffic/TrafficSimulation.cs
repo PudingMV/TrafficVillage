@@ -9,7 +9,6 @@ public sealed class TrafficSimulation
 {
     private readonly IRoutePlanner _routes;
     private readonly SignalState _signals;
-    private readonly int _tickDurationSeconds;
     private readonly List<Vehicle> _vehicles = [];
     private readonly Dictionary<(NodeId Intersection, EdgeId Incoming, EdgeId Outgoing), MovementId> _movementLookup = [];
     private readonly Dictionary<NodeId, Dictionary<MovementId, Queue<Vehicle>>> _queues = [];
@@ -17,14 +16,12 @@ public sealed class TrafficSimulation
 
     public int CurrentTick { get; private set; }
 
-    public TrafficSimulation(IRoadNetwork network, IRoutePlanner routes, int tickDurationSeconds = 1)
+    public TrafficSimulation(IRoadNetwork network, IRoutePlanner routes)
     {
         ArgumentNullException.ThrowIfNull(network);
         ArgumentNullException.ThrowIfNull(routes);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickDurationSeconds);
 
         _routes = routes;
-        _tickDurationSeconds = tickDurationSeconds;
         _signals = new SignalState(network.Intersections);
 
         foreach (var intersection in network.Intersections)
@@ -77,27 +74,16 @@ public sealed class TrafficSimulation
     {
         _signals.Advance();
 
-        var discharged = new Dictionary<(NodeId Intersection, MovementId Movement), int>();
+        var discharged = new HashSet<MovementId>();
 
         foreach (var (intersectionId, movementQueues) in _queues)
         {
             foreach (var (movementId, queue) in movementQueues)
             {
-                if (!_signals.IsMovementGreen(intersectionId, movementId))
-                {
-                    continue;
-                }
-
-                var count = 0;
-                while (queue.Count > 0 && count < _tickDurationSeconds)
+                if (queue.Count > 0 && _signals.IsMovementGreen(intersectionId, movementId))
                 {
                     queue.Dequeue().EnterNextEdge();
-                    count++;
-                }
-
-                if (count > 0)
-                {
-                    discharged[(intersectionId, movementId)] = count;
+                    discharged.Add(movementId);
                 }
             }
         }
@@ -112,7 +98,7 @@ public sealed class TrafficSimulation
             }
             else if (vehicle.State == VehicleState.Moving)
             {
-                vehicle.AdvanceOnEdge(_tickDurationSeconds);
+                vehicle.AdvanceOnEdge();
 
                 if (vehicle.State == VehicleState.Queued && vehicle.NextEdge is not null)
                 {
@@ -123,14 +109,12 @@ public sealed class TrafficSimulation
                     if (_movementLookup.TryGetValue((intersectionId, incoming, outgoing), out var movementId))
                     {
                         var queue = _queues[intersectionId][movementId];
-                        var usedCapacity = discharged.GetValueOrDefault((intersectionId, movementId), 0);
 
                         // Cross immediately on an empty green approach instead of leaving a 1-tick ghost queue.
                         if (queue.Count == 0
                             && _signals.IsMovementGreen(intersectionId, movementId)
-                            && usedCapacity < _tickDurationSeconds)
+                            && discharged.Add(movementId))
                         {
-                            discharged[(intersectionId, movementId)] = usedCapacity + 1;
                             vehicle.EnterNextEdge();
                         }
                         else

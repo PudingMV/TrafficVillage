@@ -17,8 +17,7 @@ try
     Console.WriteLine($"  Demand:     {options.DemandPath ?? "(default)"}");
     Console.WriteLine($"  Controller: {options.ControllerName}");
     Console.WriteLine($"  Seed:       {options.Seed}");
-    Console.WriteLine($"  Duration:   {options.DurationTicks} ticks " +
-    $"(tick: {options.TickDurationSeconds}s)");
+    Console.WriteLine($"  Duration:   {options.DurationTicks} s");
     Console.WriteLine();
 
     AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(options);
@@ -52,7 +51,6 @@ static CliOptions ParseArguments(string[] args)
     string? demandPath = null;
     string controllerName = "noop";
     int seed = 42;
-    int tickDurationSeconds = 1;
     int durationTicks = 100;
     string? outputCsvPath = null;
 
@@ -109,14 +107,6 @@ static CliOptions ParseArguments(string[] args)
                 }
                 break;
 
-            case "--tick":
-                string tickRaw = RequireValue();
-                if (!int.TryParse(tickRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out tickDurationSeconds) || tickDurationSeconds <= 0)
-                {
-                    throw new ArgumentException($"Tick duration for {flag} must be a positive integer: '{tickRaw}'.");
-                }
-                break;
-
             case "--out":
             case "-o":
                 outputCsvPath = RequireValue();
@@ -132,7 +122,6 @@ static CliOptions ParseArguments(string[] args)
         DemandPath: demandPath,
         ControllerName: controllerName,
         Seed: seed,
-        TickDurationSeconds: tickDurationSeconds,
         DurationTicks: durationTicks,
         OutputCsvPath: outputCsvPath
     );
@@ -173,7 +162,7 @@ static void AppendResultToCsv(string path, CliOptions options, SimulationResult 
     if (!fileExists)
     {
         writer.WriteLine(
-            "Controller,Seed,DurationSeconds,TickDurationSeconds," +
+            "Controller,Seed,DurationSeconds," +
             "TotalVehiclesExited,ThroughputPerHour,AverageWaitTimeSeconds," +
             "P95WaitTimeSeconds,MaxQueueLength,AverageStopCount"
         );
@@ -183,7 +172,6 @@ static void AppendResultToCsv(string path, CliOptions options, SimulationResult 
         options.ControllerName,
         result.Seed.ToString(inv),
         result.DurationSeconds.ToString(inv),
-        options.TickDurationSeconds.ToString(inv),
         m.TotalVehiclesExited.ToString(inv),
         m.ThroughputPerHour.ToString("F2", inv),
         m.AverageWaitTimeSeconds.ToString("F2", inv),
@@ -206,8 +194,7 @@ static void PrintHelp()
           -d, --demand <path>       Path to traffic demand profile file
           -c, --controller <name>   Traffic controller algorithm (default: noop)
           -s, --seed <int>          Random seed for reproducibility (default: 42)
-          -t, --duration <ticks>    Simulation duration in ticks (default: 100)
-              --tick <seconds>      Single tick duration in seconds (default: 1)
+          -t, --duration <seconds>  Simulation duration in seconds / 1s ticks (default: 100)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
         """);

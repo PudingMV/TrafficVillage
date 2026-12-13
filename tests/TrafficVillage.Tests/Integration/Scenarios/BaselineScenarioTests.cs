@@ -24,7 +24,6 @@ public class BaselineScenarioTests
             DemandPath: null,
             ControllerName: "simpletimer",
             Seed: 42,
-            TickDurationSeconds: 1,
             DurationTicks: 100,
             OutputCsvPath: null);
 
@@ -45,7 +44,6 @@ public class BaselineScenarioTests
                 DemandPath: null,
                 ControllerName: "noop",
                 Seed: 42,
-                TickDurationSeconds: 1,
                 DurationTicks: 100,
                 OutputCsvPath: null);
 
@@ -67,7 +65,6 @@ public class BaselineScenarioTests
             DemandPath: null,
             ControllerName: "noop",
             Seed: 42,
-            TickDurationSeconds: 1,
             DurationTicks: 100,
             OutputCsvPath: null);
 
@@ -100,7 +97,6 @@ public class BaselineScenarioTests
                 DemandPath: tempDemand,
                 ControllerName: "simpletimer",
                 Seed: 42,
-                TickDurationSeconds: 1,
                 DurationTicks: 100,
                 OutputCsvPath: null);
 

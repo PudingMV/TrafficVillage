@@ -36,12 +36,11 @@ public sealed class SimulationManager : ISimulationManager
         ArgumentNullException.ThrowIfNull(controllers);
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(config);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.TickDurationSeconds);
         ArgumentOutOfRangeException.ThrowIfNegative(config.DurationTicks);
 
         ValidateDemand(demand);
 
-        var traffic = new TrafficSimulation(_network, _routes, config.TickDurationSeconds);
+        var traffic = new TrafficSimulation(_network, _routes);
 
         for (var i = 0; i < config.DurationTicks; i++)
         {
@@ -65,7 +64,7 @@ public sealed class SimulationManager : ISimulationManager
 
         return new SimulationResult(
             metrics.Finalize(),
-            (long)config.DurationTicks * config.TickDurationSeconds,
+            config.DurationTicks,
             config.Seed);
     }
 

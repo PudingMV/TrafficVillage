@@ -22,13 +22,12 @@ public static class DemandGenerator
     public static DemandProfile GenerateRandom(
         IEnumerable<INode> nodes,
         int durationTicks,
-        int tickDurationSeconds,
         int seed,
         int startSecondOfDay = DefaultStartSecondOfDay)
     {
         ArgumentNullException.ThrowIfNull(nodes);
 
-        if (durationTicks <= 0 || tickDurationSeconds <= 0)
+        if (durationTicks <= 0)
         {
             return DemandProfile.Empty;
         }
@@ -53,12 +52,12 @@ public static class DemandGenerator
 
         for (var t = 0; t < durationTicks && generated < MaxTotalTrips; t++)
         {
-            var secondOfDay = ((startSecondOfDay + ((t + 0.5) * tickDurationSeconds)) % SecondsPerDay + SecondsPerDay) % SecondsPerDay;
+            var secondOfDay = ((startSecondOfDay + t + 0.5) % SecondsPerDay + SecondsPerDay) % SecondsPerDay;
             var hour = (int)(secondOfDay / 3600.0) % 24;
             var frac = (secondOfDay - (hour * 3600.0)) / 3600.0;
             var weight = HourlyWeights[hour] + ((HourlyWeights[(hour + 1) % 24] - HourlyWeights[hour]) * frac);
 
-            var lambda = baseRatePerSecond * tickDurationSeconds * weight;
+            var lambda = baseRatePerSecond * weight;
             var count = Math.Min(SamplePoisson(lambda, rng), MaxTotalTrips - generated);
 
             if (count == 0)

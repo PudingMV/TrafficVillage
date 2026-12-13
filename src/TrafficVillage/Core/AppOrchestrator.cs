@@ -18,7 +18,6 @@ public sealed record CliOptions(
     string? DemandPath,
     string ControllerName,
     int Seed,
-    int TickDurationSeconds,
     int DurationTicks,
     string? OutputCsvPath
 );
@@ -51,7 +50,7 @@ public sealed class AppOrchestrator
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 100));
+            new SimulationConfig(Seed: 42, DurationTicks: 100));
 
     public static readonly IReadOnlySet<string> SupportedControllers =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -75,7 +74,6 @@ public sealed class AppOrchestrator
 
         var config = new SimulationConfig(
             Seed: options.Seed,
-            TickDurationSeconds: options.TickDurationSeconds,
             DurationTicks: options.DurationTicks
         );
 
@@ -90,12 +88,11 @@ public sealed class AppOrchestrator
             : DemandGenerator.GenerateRandom(
                 network.Nodes.Values,
                 options.DurationTicks,
-                options.TickDurationSeconds,
                 options.Seed);
 
         var controllers = CreateControllers(options.ControllerName, simulation.Network);
 
-        var metrics = new StandardMetricsCollector(config.TickDurationSeconds);
+        var metrics = new StandardMetricsCollector();
 
         return new AppOrchestrator(
             simulation,
