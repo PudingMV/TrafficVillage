@@ -134,4 +134,48 @@ public class SimulationManagerTests
         metrics.Snapshots[10].Intersections[FakeFourWay.A].CurrentPhase
             .Should().Be(FakeFourWay.EastWest);
     }
+
+    [Fact]
+    public void Green_arrival_on_empty_approach_crosses_without_ghost_queue()
+    {
+        var network = new FakeFourWay(edgeLengthTicks: 3);
+        var metrics = new RecordingMetricsCollector();
+        var demand = new DemandProfile([[new DemandTripRequest(new NodeId("N"), new NodeId("S"))]]);
+
+        var result = new SimulationManager(network).Run(
+            demand,
+            new Dictionary<NodeId, ITrafficController>(),
+            metrics,
+            new SimulationConfig(Seed: 1, TickDurationSeconds: 1, DurationTicks: 10));
+
+        result.Metrics.TotalVehiclesExited.Should().Be(1);
+        result.Metrics.MaxQueueLength.Should().Be(0);
+        metrics.ExitedVehicles[0].WaitTime.Should().Be(0);
+        metrics.ExitedVehicles[0].RouteTime.Should().Be(6);
+    }
+
+    [Fact]
+    public void Travel_time_in_seconds_is_invariant_to_tick_duration()
+    {
+        var network = new FakeFourWay(edgeLengthTicks: 6);
+        var demand = new DemandProfile([[new DemandTripRequest(new NodeId("N"), new NodeId("S"))]]);
+        var metrics1s = new RecordingMetricsCollector();
+        var metrics2s = new RecordingMetricsCollector();
+
+        new SimulationManager(network).Run(
+            demand,
+            new Dictionary<NodeId, ITrafficController>(),
+            metrics1s,
+            new SimulationConfig(Seed: 1, TickDurationSeconds: 1, DurationTicks: 20));
+
+        new SimulationManager(network).Run(
+            demand,
+            new Dictionary<NodeId, ITrafficController>(),
+            metrics2s,
+            new SimulationConfig(Seed: 1, TickDurationSeconds: 2, DurationTicks: 10));
+
+        metrics1s.ExitedVehicles.Should().HaveCount(1);
+        metrics2s.ExitedVehicles.Should().HaveCount(1);
+        (metrics1s.ExitedVehicles[0].RouteTime * 1).Should().Be(metrics2s.ExitedVehicles[0].RouteTime * 2);
+    }
 }

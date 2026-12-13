@@ -41,7 +41,7 @@ public sealed class SimulationManager : ISimulationManager
 
         ValidateDemand(demand);
 
-        var traffic = new TrafficSimulation(_network, _routes);
+        var traffic = new TrafficSimulation(_network, _routes, config.TickDurationSeconds);
 
         for (var i = 0; i < config.DurationTicks; i++)
         {
