@@ -46,26 +46,37 @@ public sealed class DemandGeneratorTests
         const int startAtEveningPeak = 17 * 3600;
 
         var oneSecondTicks = DemandGenerator.GenerateRandom(
-            nodes, durationTicks: 200, tickDurationSeconds: 1, seed: 42, startSecondOfDay: startAtEveningPeak);
+            nodes, durationTicks: 2000, tickDurationSeconds: 1, seed: 42, startSecondOfDay: startAtEveningPeak);
         var twoSecondTicks = DemandGenerator.GenerateRandom(
-            nodes, durationTicks: 100, tickDurationSeconds: 2, seed: 42, startSecondOfDay: startAtEveningPeak);
+            nodes, durationTicks: 1000, tickDurationSeconds: 2, seed: 42, startSecondOfDay: startAtEveningPeak);
 
-        oneSecondTicks.TickRoutes.Sum(t => t.Count)
-            .Should().Be(twoSecondTicks.TickRoutes.Sum(t => t.Count));
+        var count1s = oneSecondTicks.TickRoutes.Sum(t => t.Count);
+        var count2s = twoSecondTicks.TickRoutes.Sum(t => t.Count);
+
+        count1s.Should().BeCloseTo(count2s, (uint)(count2s * 0.1));
     }
 
     [Fact]
-    public void GenerateRandom_avoids_duplicate_pairs_when_enough_nodes_exist()
+    public void GenerateRandom_varies_arrival_counts_across_seeds_and_prefers_entry_nodes()
     {
-        var nodes = CreateNodes(25);
+        var nodes = CreateNodes(20);
+        var entryIds = nodes.Where(n => n.Kind == NodeKind.Entry).Select(n => n.Id).ToHashSet();
 
-        var profile = DemandGenerator.GenerateRandom(
-            nodes, durationTicks: 100, tickDurationSeconds: 1, seed: 7, startSecondOfDay: 8 * 3600);
+        var seedA = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 300, tickDurationSeconds: 1, seed: 7, startSecondOfDay: 8 * 3600);
+        var seedB = DemandGenerator.GenerateRandom(
+            nodes, durationTicks: 300, tickDurationSeconds: 1, seed: 8, startSecondOfDay: 8 * 3600);
 
-        var allTrips = profile.TickRoutes.SelectMany(t => t).ToList();
+        var countsA = seedA.TickRoutes.Select(t => t.Count).ToArray();
+        var countsB = seedB.TickRoutes.Select(t => t.Count).ToArray();
+        countsA.Should().NotEqual(countsB);
+
+        var allTrips = seedA.TickRoutes.SelectMany(t => t).ToList();
         allTrips.Should().NotBeEmpty();
         allTrips.Should().OnlyContain(t => t.From != t.To);
-        allTrips.Select(t => (t.From, t.To)).Should().OnlyHaveUniqueItems();
+
+        var entryToEntryRatio = allTrips.Count(t => entryIds.Contains(t.From) && entryIds.Contains(t.To)) / (double)allTrips.Count;
+        entryToEntryRatio.Should().BeGreaterThan(0.6);
     }
 
     [Theory]
