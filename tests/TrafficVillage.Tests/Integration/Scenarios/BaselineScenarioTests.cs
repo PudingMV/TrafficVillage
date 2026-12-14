@@ -33,7 +33,7 @@ public class BaselineScenarioTests
     }
 
     [Fact]
-    public void CreateFromOptions_with_map_path_loads_dto_and_throws_not_implemented()
+    public void CreateFromOptions_with_invalid_map_throws_InvalidDataException()
     {
         var tempMap = Path.GetTempFileName();
         try
@@ -49,12 +49,45 @@ public class BaselineScenarioTests
 
             var act = () => AppOrchestrator.CreateFromOptions(options);
 
-            act.Should().Throw<NotImplementedException>();
+            act.Should().Throw<InvalidDataException>();
         }
         finally
         {
             File.Delete(tempMap);
         }
+    }
+
+    [Theory]
+    [InlineData("four_way.json")]
+    [InlineData("corridor.json")]
+    [InlineData("village_grid.json")]
+    public void CreateFromOptions_with_canonical_map_runs_simulation(string mapFileName)
+    {
+        var mapPath = FindResourceMapPath(mapFileName);
+        var options = new CliOptions(
+            MapPath: mapPath,
+            DemandPath: null,
+            ControllerName: "simpletimer",
+            Seed: 42,
+            TickDurationSeconds: 1,
+            DurationTicks: 200,
+            OutputCsvPath: null);
+
+        var result = AppOrchestrator.CreateFromOptions(options).Run();
+
+        result.Metrics.TotalVehiclesExited.Should().BeGreaterThan(0);
+    }
+
+    internal static string FindResourceMapPath(string mapFileName)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TrafficVillage.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        dir.Should().NotBeNull("repository root containing TrafficVillage.sln must be reachable from test bin");
+        return Path.Combine(dir!.FullName, "resources", "maps", mapFileName);
     }
 
     [Fact]

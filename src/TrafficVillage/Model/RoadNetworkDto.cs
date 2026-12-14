@@ -1,9 +1,13 @@
 namespace TrafficVillage.Model;
 
+public sealed record NodeDto(
+    NodeId Id,
+    NodeKind Kind,
+    IReadOnlyList<NodeId>? ArmOrder = null);
+
 /// <summary>
-/// Road Network serializable DTO, used for loading and saving to file
-///
-/// todo: Eryk implement this record,
-/// maybe use https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/deserialization
+///  Road Network serializable DTO, used for loading and saving to file
 /// </summary>
-public record RoadNetworkDto();
+public sealed record RoadNetworkDto(
+    IReadOnlyList<NodeDto> Nodes,
+    IReadOnlyList<Edge> Edges);

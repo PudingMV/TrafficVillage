@@ -7,6 +7,7 @@ namespace TrafficVillage.Tests.Simulation;
 public sealed class JsonDemandLoaderTests : IDisposable
 {
     private readonly List<string> _tempFiles = [];
+    private readonly List<string> _tempDirs = [];
     private readonly JsonDemandLoader _loader = new();
 
     public void Dispose()
@@ -16,6 +17,14 @@ public sealed class JsonDemandLoaderTests : IDisposable
             if (File.Exists(file))
             {
                 File.Delete(file);
+            }
+        }
+
+        foreach (var dir in _tempDirs)
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
             }
         }
     }
@@ -78,6 +87,37 @@ public sealed class JsonDemandLoaderTests : IDisposable
         var act = () => _loader.Load(path);
 
         act.Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
+    public void Save_and_Load_roundtrip_creates_directory_and_preserves_profile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"demand-save-{Guid.NewGuid():N}");
+        _tempDirs.Add(tempDir);
+        var path = Path.Combine(tempDir, "nested", "demand.json");
+        var profile = new DemandProfile([
+            [new DemandTripRequest(new NodeId("N0"), new NodeId("N4")), new DemandTripRequest(new NodeId("N1"), new NodeId("N3"))],
+            [],
+            [new DemandTripRequest(new NodeId("N4"), new NodeId("N0"))]
+        ]);
+
+        JsonDemandLoader.Save(path, profile);
+        var loaded = _loader.Load(path);
+
+        loaded.TickRoutes.Should().HaveCount(3);
+        loaded.GetTripsAt(1).Should().Equal(profile.GetTripsAt(1));
+        loaded.GetTripsAt(2).Should().BeEmpty();
+        loaded.GetTripsAt(3).Should().Equal(profile.GetTripsAt(3));
+    }
+
+    [Fact]
+    public void Save_null_arguments_throw_ArgumentNullException()
+    {
+        var actPath = () => JsonDemandLoader.Save(null!, DemandProfile.Empty);
+        var actProfile = () => JsonDemandLoader.Save("demand.json", null!);
+
+        actPath.Should().Throw<ArgumentNullException>();
+        actProfile.Should().Throw<ArgumentNullException>();
     }
 
     private string WriteTempFile(string content)

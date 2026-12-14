@@ -63,4 +63,19 @@ public sealed class JsonDemandLoader : IDemandLoader
 
         return profile;
     }
+
+    public static void Save(string path, DemandProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(profile, JsonSerializerOptions.Web) + "\n";
+        File.WriteAllText(path, json);
+    }
 }

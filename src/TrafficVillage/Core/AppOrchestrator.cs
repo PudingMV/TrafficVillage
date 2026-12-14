@@ -1,4 +1,3 @@
-using System.Text.Json;
 using TrafficVillage.Metrics;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation;
@@ -78,7 +77,7 @@ public sealed class AppOrchestrator
         );
 
         var network = options.MapPath is not null
-            ? RoadNetwork.FromDto(LoadMapDto(options.MapPath))
+            ? JsonMapLoader.Load(options.MapPath)
             : RoadNetwork.GenerateRandom(numberOfNodes: 8, seed: options.Seed);
 
         var simulation = new SimulationManager(network);
@@ -101,13 +100,6 @@ public sealed class AppOrchestrator
             metrics,
             config
         );
-    }
-
-    private static RoadNetworkDto LoadMapDto(string path)
-    {
-        var json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<RoadNetworkDto>(json)
-            ?? throw new InvalidDataException($"Failed to deserialize map from '{path}'.");
     }
 
     private static Dictionary<NodeId, ITrafficController> CreateControllers(
