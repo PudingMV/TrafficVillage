@@ -130,4 +130,49 @@ public sealed class AppOrchestrator
 
     public SimulationResult Run() =>
         _simulation.Run(_demand, _controllers, _metrics, _config);
+
+
+    public static IReadOnlyList<ExperimentRunResult> RunExperiment(
+        IReadOnlyList<string> controllers,
+        IReadOnlyList<int> seeds,
+        int durationTicks,
+        string? mapPath = null,
+        string? demandPath = null,
+        string? outputCsvPath = null)
+    {
+        var plan = new ExperimentPlan(controllers, seeds, durationTicks);
+
+        var runner = new ExperimentRunner((controller, config) =>
+        {
+            var options = new CliOptions(
+                MapPath: mapPath,
+                DemandPath: demandPath,
+                ControllerName: controller,
+                Seed: config.Seed,
+                DurationTicks: config.DurationTicks,
+                OutputCsvPath: null
+            );
+
+            return CreateFromOptions(options).Run();
+        });
+
+        var results = runner.Run(plan);
+
+        if (!string.IsNullOrWhiteSpace(outputCsvPath))
+        {
+            ExperimentRunner.ExportToCsv(outputCsvPath, results);
+        }
+
+        return results;
+    }
+
+    public static void AppendResultToCsv(
+        string path,
+        string controllerName,
+        SimulationResult result,
+        TimeSpan wallTime)
+    {
+        var runResult = new ExperimentRunResult(controllerName, result, wallTime);
+        ExperimentRunner.ExportToCsv(path, [runResult], append: true);
+    }
 }
