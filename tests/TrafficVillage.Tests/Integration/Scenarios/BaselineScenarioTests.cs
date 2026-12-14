@@ -69,7 +69,6 @@ public class BaselineScenarioTests
             DemandPath: null,
             ControllerName: "simpletimer",
             Seed: 42,
-            TickDurationSeconds: 1,
             DurationTicks: 200,
             OutputCsvPath: null);
 

@@ -69,7 +69,7 @@ public class InvariantTests
     {
         const int durationTicks = 200;
         var network = JsonMapLoader.Load(BaselineScenarioTests.FindResourceMapPath("village_grid.json"));
-        var demand = DemandGenerator.GenerateRandom(network.Nodes.Values, durationTicks, 1, seed: 42);
+        var demand = DemandGenerator.GenerateRandom(network.Nodes.Values, durationTicks, seed: 42);
         var expectedSpawned = Enumerable.Range(1, durationTicks).Sum(tick => demand.GetTripsAt(tick).Count);
 
         IReadOnlyDictionary<NodeId, ITrafficController> controllers = network.Intersections.ToDictionary(
@@ -81,7 +81,7 @@ public class InvariantTests
             demand,
             controllers,
             observer,
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: durationTicks));
+            new SimulationConfig(Seed: 42, DurationTicks: durationTicks));
 
         observer.ObservedTicks.Should().Be(durationTicks);
         expectedSpawned.Should().BeGreaterThan(0);

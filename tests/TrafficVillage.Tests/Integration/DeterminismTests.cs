@@ -46,7 +46,6 @@ public class DeterminismTests
             DemandPath: null,
             ControllerName: controllerName,
             Seed: 42,
-            TickDurationSeconds: 1,
             DurationTicks: 200,
             OutputCsvPath: null);
 
