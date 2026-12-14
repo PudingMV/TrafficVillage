@@ -16,6 +16,11 @@ public interface IVehicle
     IReadOnlyList<Edge> Route { get; }
 
     /// <summary>
+    /// Current state of the vehicle.
+    /// </summary>
+    VehicleState State { get; }
+
+    /// <summary>
     /// Current edge vehicle is on.
     /// </summary>
     Edge CurrentEdge { get; }

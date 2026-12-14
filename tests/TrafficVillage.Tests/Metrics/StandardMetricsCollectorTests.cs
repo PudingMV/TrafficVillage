@@ -12,6 +12,7 @@ public class StandardMetricsCollectorTests
         public NodeId Origin => default!;
         public NodeId Destination => default!;
         public IReadOnlyList<Edge> Route => [];
+        public VehicleState State => default;
         public Edge CurrentEdge => default!;
         public int RemainingEdgeTicks => 0;
         public int RouteTime => 0;
@@ -21,9 +22,9 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void Finalize_on_empty_run_returns_zero_metrics()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
+        var collector = new StandardMetricsCollector();
         var state = new NetworkState(
-            CurrentTimeSeconds: 10.0,
+            CurrentTick: 10,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>()
             );
@@ -42,12 +43,12 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void Finalize_calculates_wait_times_and_throughput_for_two_exited_vehicles()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 2.0);
-        var v1 = new FakeVehicle(new VehicleId("v1"), waitTime: 5);
-        var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 15);
+        var collector = new StandardMetricsCollector();
+        var v1 = new FakeVehicle(new VehicleId("v1"), waitTime: 10);
+        var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 30);
 
         collector.OnTick(new NetworkState(
-            CurrentTimeSeconds: 3600.0,
+            CurrentTick: 3600,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>()
         ));
@@ -66,20 +67,20 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void OnTick_tracks_stop_count_of_two_for_wait_then_move_then_wait()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
+        var collector = new StandardMetricsCollector();
         var vehicle = new FakeVehicle(new VehicleId("v1"), waitTime: 0);
         var emptyIntersections = new Dictionary<NodeId, IntersectionState>();
 
         vehicle.WaitTime = 1;
-        collector.OnTick(new NetworkState(1.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(1, [vehicle], emptyIntersections));
 
         vehicle.WaitTime = 2;
-        collector.OnTick(new NetworkState(2.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(2, [vehicle], emptyIntersections));
 
-        collector.OnTick(new NetworkState(3.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(3, [vehicle], emptyIntersections));
 
         vehicle.WaitTime = 3;
-        collector.OnTick(new NetworkState(4.0, [vehicle], emptyIntersections));
+        collector.OnTick(new NetworkState(4, [vehicle], emptyIntersections));
 
         collector.OnVehicleExited(vehicle);
         var metrics = collector.Finalize();
@@ -91,13 +92,13 @@ public class StandardMetricsCollectorTests
     [Fact]
     public void OnTick_tracks_max_queue_length_rising_from_2_to_5()
     {
-        var collector = new StandardMetricsCollector(tickDurationSeconds: 1.0);
+        var collector = new StandardMetricsCollector();
         var nodeId = new NodeId("n1");
         var movementA = new MovementId("m1");
         var movementB = new MovementId("m2");
 
         var stateTick1 = new NetworkState(
-            CurrentTimeSeconds: 1.0,
+            CurrentTick: 1,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>
             {
@@ -105,7 +106,7 @@ public class StandardMetricsCollectorTests
                     nodeId,
                     default!,
                     default,
-                    TimeInPhaseSeconds: 1.0,
+                    TicksInPhase: 1,
                     QueueLengths: new Dictionary<MovementId, int>
                     {
                         [movementA] = 2,
@@ -116,7 +117,7 @@ public class StandardMetricsCollectorTests
         );
 
         var stateTick2 = new NetworkState(
-            CurrentTimeSeconds: 2.0,
+            CurrentTick: 2,
             Vehicles: [],
             Intersections: new Dictionary<NodeId, IntersectionState>
             {
@@ -124,7 +125,7 @@ public class StandardMetricsCollectorTests
                     nodeId,
                     default!,
                     default,
-                    TimeInPhaseSeconds: 2.0,
+                    TicksInPhase: 2,
                     QueueLengths: new Dictionary<MovementId, int>
                     {
                         [movementA] = 3,
@@ -140,5 +141,47 @@ public class StandardMetricsCollectorTests
         var metrics = collector.Finalize();
 
         metrics.MaxQueueLength.Should().Be(5);
+    }
+
+    [Fact]
+    public void Finalize_ShouldCountVehiclesStillInNetwork_WhenTheyNeverExit()
+    {
+        var collector = new StandardMetricsCollector();
+        var v1 = new FakeVehicle(new VehicleId("v1"), waitTime: 2);
+        var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 5);
+
+        collector.OnTick(new NetworkState(
+            CurrentTick: 10,
+            Vehicles: [v1, v2],
+            Intersections: new Dictionary<NodeId, IntersectionState>()));
+        collector.OnVehicleExited(v1);
+
+        var metrics = collector.Finalize();
+
+        metrics.TotalVehiclesExited.Should().Be(1);
+        metrics.VehiclesStillInNetwork.Should().Be(1);
+    }
+
+    [Fact]
+    public void Finalize_ShouldNotRoundMetricsPrematurely_AndShouldConvertTicksToSeconds()
+    {
+        var collector = new StandardMetricsCollector();
+        var v1 = new FakeVehicle(new VehicleId("v1"), waitTime: 1);
+        var v2 = new FakeVehicle(new VehicleId("v2"), waitTime: 1);
+        var v3 = new FakeVehicle(new VehicleId("v3"), waitTime: 2);
+
+        collector.OnTick(new NetworkState(
+            CurrentTick: 10,
+            Vehicles: [v1, v2, v3],
+            Intersections: new Dictionary<NodeId, IntersectionState>()));
+        collector.OnVehicleExited(v1);
+        collector.OnVehicleExited(v2);
+        collector.OnVehicleExited(v3);
+
+        var metrics = collector.Finalize();
+
+        metrics.AverageWaitTimeSeconds.Should().BeApproximately(4.0 / 3.0, precision: 1e-9);
+        metrics.P95WaitTimeSeconds.Should().Be(2.0);
+        metrics.VehiclesStillInNetwork.Should().Be(0);
     }
 }

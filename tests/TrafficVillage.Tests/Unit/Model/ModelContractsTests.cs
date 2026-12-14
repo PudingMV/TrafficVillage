@@ -20,7 +20,7 @@ public class ModelContractsTests
     {
         var state = new NetworkState(0, [], new Dictionary<NodeId, IntersectionState>());
 
-        state.CurrentTimeSeconds.Should().Be(0);
+        state.CurrentTick.Should().Be(0);
         state.Vehicles.Should().BeEmpty();
         state.Intersections.Should().BeEmpty();
     }
@@ -33,7 +33,7 @@ public class ModelContractsTests
             new NodeId("A"),
             new PhaseId("P1"),
             PhaseState.Green,
-            TimeInPhaseSeconds: 5,
+            TicksInPhase: 5,
             QueueLengths: new Dictionary<MovementId, int> { [movement] = 3 });
 
         state.QueueLengths[movement].Should().Be(3);

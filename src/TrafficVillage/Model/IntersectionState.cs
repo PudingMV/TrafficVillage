@@ -4,5 +4,5 @@ public sealed record IntersectionState(
     NodeId Id,
     PhaseId CurrentPhase,
     PhaseState PhaseState,
-    double TimeInPhaseSeconds,
+    int TicksInPhase,
     IReadOnlyDictionary<MovementId, int> QueueLengths);

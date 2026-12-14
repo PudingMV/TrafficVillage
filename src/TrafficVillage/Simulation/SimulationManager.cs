@@ -1,39 +1,89 @@
 using TrafficVillage.Model;
+using TrafficVillage.Simulation.Engine.RoadNetwork;
+using TrafficVillage.Simulation.Engine.Traffic;
 
 namespace TrafficVillage.Simulation;
 
 /// <summary>
-/// Central tick-loop orchestrator. Michał: implement spawning, phases and vehicle movement.
+/// Central tick-loop orchestrator.
 /// </summary>
 public sealed class SimulationManager : ISimulationManager
 {
+    private readonly IRoadNetwork _network;
+    private readonly IRoutePlanner _routes;
+
+    public IRoadNetwork Network => _network;
+
+    public SimulationManager()
+        : this(RoadNetwork.FromNodes([]))
+    {
+    }
+
+    public SimulationManager(IRoadNetwork network)
+    {
+        ArgumentNullException.ThrowIfNull(network);
+        _network = network;
+        _routes = new RoutePlanner(network);
+    }
+
     public SimulationResult Run(
         DemandProfile demand,
         IReadOnlyDictionary<NodeId, ITrafficController> controllers,
         IMetricsCollector metrics,
         SimulationConfig config)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.TickDurationSeconds);
-        ArgumentOutOfRangeException.ThrowIfNegative(config.DurationSeconds);
+        ArgumentNullException.ThrowIfNull(demand);
+        ArgumentNullException.ThrowIfNull(controllers);
+        ArgumentNullException.ThrowIfNull(metrics);
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentOutOfRangeException.ThrowIfNegative(config.DurationTicks);
 
-        var currentTime = 0.0;
-        var tickCount = (int)(config.DurationSeconds / config.TickDurationSeconds);
+        ValidateDemand(demand);
 
-        for (var tick = 0; tick < tickCount; tick++)
+        var traffic = new TrafficSimulation(_network, _routes);
+
+        for (var i = 0; i < config.DurationTicks; i++)
         {
-            currentTime += config.TickDurationSeconds;
+            var preDecisionSnapshot = traffic.BeginTick(demand);
+            foreach (var intersection in _network.Intersections)
+            {
+                if (controllers.TryGetValue(intersection.Id, out var controller))
+                {
+                    var request = controller.Decide(preDecisionSnapshot, intersection.Id);
+                    traffic.RequestPhase(intersection.Id, request.DesiredPhase);
+                }
+            }
 
-            var state = new NetworkState(
-                currentTime,
-                [],
-                new Dictionary<NodeId, IntersectionState>());
+            foreach (var exited in traffic.EndTick())
+            {
+                metrics.OnVehicleExited(exited);
+            }
 
-            metrics.OnTick(state);
+            metrics.OnTick(traffic.BuildSnapshot());
         }
 
         return new SimulationResult(
             metrics.Finalize(),
-            config.DurationSeconds,
+            config.DurationTicks,
             config.Seed);
+    }
+
+    private void ValidateDemand(DemandProfile demand)
+    {
+        foreach (var tickTrips in demand.TickRoutes)
+        {
+            foreach (var trip in tickTrips)
+            {
+                if (_network.GetNodeById(trip.From) is null)
+                {
+                    throw new ArgumentException($"Unknown origin node '{trip.From.Value}'.", nameof(demand));
+                }
+
+                if (_network.GetNodeById(trip.To) is null)
+                {
+                    throw new ArgumentException($"Unknown destination node '{trip.To.Value}'.", nameof(demand));
+                }
+            }
+        }
     }
 }

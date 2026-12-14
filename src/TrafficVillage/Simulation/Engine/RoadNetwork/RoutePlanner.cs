@@ -13,10 +13,10 @@ public sealed class RoutePlanner : IRoutePlanner
     {
         _network = network;
     }
-    public IReadOnlyList<EdgeId> FindRoute(NodeId origin, NodeId destination)
+    public IReadOnlyList<Edge> FindRoute(NodeId origin, NodeId destination)
     {
         var distances = new Dictionary<NodeId, long>();
-        var parents = new Dictionary<NodeId, EdgeId>();
+        var parents = new Dictionary<NodeId, Edge>();
         var queue = new PriorityQueue<NodeId, long>();
 
         if (_network.GetNodeById(origin) is null || _network.GetNodeById(destination) is null)
@@ -48,7 +48,7 @@ public sealed class RoutePlanner : IRoutePlanner
                 if (!distances.TryGetValue(edge.To, out var oldDistance) || newDistance < oldDistance)
                 {
                     distances[edge.To] = newDistance;
-                    parents[edge.To] = new EdgeId(edge.From, edge.To);
+                    parents[edge.To] = edge;
 
                     queue.Enqueue(edge.To, newDistance);
                 }
@@ -58,7 +58,7 @@ public sealed class RoutePlanner : IRoutePlanner
         if (!distances.ContainsKey(destination))
             return [];
 
-        var route = new List<EdgeId>();
+        var route = new List<Edge>();
         var currentNode = destination;
 
         while (currentNode != origin)
@@ -66,7 +66,7 @@ public sealed class RoutePlanner : IRoutePlanner
             var edge = parents[currentNode];
 
             route.Add(edge);
-            currentNode = edge.SourceNodeId;
+            currentNode = edge.From;
         }
 
         route.Reverse();

@@ -3,33 +3,107 @@ using TrafficVillage.Model;
 namespace TrafficVillage.Simulation.Controllers;
 
 /// <summary>
-/// Simple timer based traffic controller. Changes phase every n-th second.
+/// Simple timer based traffic controller. Changes phase every <c>trafficLightDurationTicks</c> ticks.
 /// </summary>
+// Potential ways to update:
+// - implement handling of recurring Phases like [P1, P2, P1, P3]
 public sealed class SimpleTimerController : ITrafficController
 {
-    private double _nextLightChange;
-    private readonly double _trafficLightDuration;
+    private readonly int _trafficLightDurationTicks;
+    private readonly Dictionary<NodeId, IReadOnlyList<PhaseId>> _cyclesByIntersection;
 
-    public SimpleTimerController()
-    {
-        _trafficLightDuration = 10.0;
-        _nextLightChange = _trafficLightDuration;
-    }
+    public SimpleTimerController(IntersectionDefinition intersection, int trafficLightDurationTicks = 10)
+        : this([intersection], trafficLightDurationTicks) { }
 
-    public SimpleTimerController(double trafficLightDuration)
+    public SimpleTimerController(IRoadNetwork network, int trafficLightDurationTicks = 10)
+        : this(
+            (network ?? throw new ArgumentNullException(nameof(network))).Intersections,
+            trafficLightDurationTicks)
+    { }
+
+    public SimpleTimerController(
+        IEnumerable<IntersectionDefinition> intersections,
+        int trafficLightDurationTicks = 10)
     {
-        _trafficLightDuration = trafficLightDuration;
-        _nextLightChange = _trafficLightDuration;
+        ArgumentNullException.ThrowIfNull(intersections);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(trafficLightDurationTicks);
+
+        _trafficLightDurationTicks = trafficLightDurationTicks;
+        _cyclesByIntersection = new Dictionary<NodeId, IReadOnlyList<PhaseId>>();
+
+        // Checks if intersection is well-defined and cache phase cycle
+        foreach (var intersection in intersections)
+        {
+            ArgumentNullException.ThrowIfNull(intersection);
+
+            var legalPhaseIds = intersection.Phases.Select(p => p.Id).ToHashSet();
+
+            // When no DefaultCycle, uses given order
+            var cycle = intersection.DefaultCycle.Count > 0
+                ? intersection.DefaultCycle.ToArray()
+                : intersection.Phases.Select(p => p.Id).ToArray();
+
+            if (cycle.Length == 0)
+            {
+                throw new ArgumentException(
+                    $"Intersection '{intersection.Id}' must define at least one legal phase.",
+                    nameof(intersections));
+            }
+
+            if (cycle.Any(phaseId => !legalPhaseIds.Contains(phaseId)))
+            {
+                throw new ArgumentException(
+                    $"Intersection '{intersection.Id}' contains a cycle phase not listed in Phases.",
+                    nameof(intersections));
+            }
+
+            _cyclesByIntersection[intersection.Id] = cycle;
+        }
     }
 
     public ControllerRequest Decide(NetworkState state, NodeId intersectionId)
     {
-        if (state.CurrentTimeSeconds < _nextLightChange)
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (!state.Intersections.TryGetValue(intersectionId, out var intersection))
         {
-            throw new NotImplementedException();
+            throw new KeyNotFoundException(
+                $"Intersection '{intersectionId}' was not found in the current network state.");
         }
 
-        _nextLightChange += _trafficLightDuration;
-        throw new NotImplementedException();
+        if (!_cyclesByIntersection.TryGetValue(intersectionId, out var cycle))
+        {
+            throw new InvalidOperationException(
+                $"No phase cycle was configured for intersection '{intersectionId}'.");
+        }
+
+        // Hold the active phase when not Green or until duration elapses.
+        if (intersection.PhaseState != PhaseState.Green ||
+            intersection.TicksInPhase < _trafficLightDurationTicks)
+        {
+            return new ControllerRequest(intersection.CurrentPhase);
+        }
+
+        var currentIndex = IndexOf(cycle, intersection.CurrentPhase);
+        var nextIndex = currentIndex >= 0 ? (currentIndex + 1) % cycle.Count : 0;
+
+        return new ControllerRequest(cycle[nextIndex]);
+    }
+
+    /// <summary>
+    /// Finds the first index of <paramref name="phaseId"/> in <paramref name="cycle"/>.
+    /// Assumes each phase appears at most once.
+    /// </summary>
+    private static int IndexOf(IReadOnlyList<PhaseId> cycle, PhaseId phaseId)
+    {
+        for (var i = 0; i < cycle.Count; i++)
+        {
+            if (cycle[i] == phaseId)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 }

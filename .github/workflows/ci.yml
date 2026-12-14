@@ -33,8 +33,9 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
+      # Fails when coverage drops below the minimums set in tests/TrafficVillage.Tests/TrafficVillage.Tests.csproj.
       - name: Test
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        run: dotnet test --configuration Release --verbosity normal /p:CollectCoverage=true
 
       - name: Smoke Run
         run: dotnet run --project src/TrafficVillage --no-build --configuration Release

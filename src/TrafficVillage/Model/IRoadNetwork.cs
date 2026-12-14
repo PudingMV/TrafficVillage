@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace TrafficVillage.Model;
 
 public interface IRoadNetwork
@@ -11,5 +9,5 @@ public interface IRoadNetwork
     /// Layouts of all intersection nodes, generated once when the network is built.
     /// </summary>
     public IReadOnlyCollection<IntersectionDefinition> Intersections { get; }
-    public bool TryGetIntersection(NodeId id, [MaybeNullWhen(false)] out IntersectionDefinition intersection);
+    public IntersectionDefinition? GetIntersection(NodeId id);
 }

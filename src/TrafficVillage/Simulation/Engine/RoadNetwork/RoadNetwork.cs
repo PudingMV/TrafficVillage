@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation.Engine.RoadNetwork.Intersections;
 
@@ -162,10 +161,131 @@ public sealed class RoadNetwork : IRoadNetwork
         return FromNodes(nodes);
     }
 
-    public static RoadNetwork FromMap()
+    public static RoadNetwork FromDto(RoadNetworkDto dto)
     {
-        // todo Eryk: parse the map, then return FromNodes(nodes)
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(dto);
+
+        if (dto.Nodes is null || dto.Nodes.Count == 0)
+        {
+            throw new InvalidDataException("Map must contain at least one node.");
+        }
+
+        if (dto.Edges is null)
+        {
+            throw new InvalidDataException("Map must contain an 'edges' array.");
+        }
+
+        var nodeDtos = new Dictionary<NodeId, NodeDto>(dto.Nodes.Count);
+        foreach (var node in dto.Nodes)
+        {
+            if (node is null)
+            {
+                throw new InvalidDataException("Map nodes must not contain null entries.");
+            }
+
+            if (string.IsNullOrWhiteSpace(node.Id.Value))
+            {
+                throw new InvalidDataException("Node ID must not be empty.");
+            }
+
+            if (!Enum.IsDefined(node.Kind))
+            {
+                throw new InvalidDataException($"Node '{node.Id}' has invalid kind '{node.Kind}'.");
+            }
+
+            if (!nodeDtos.TryAdd(node.Id, node))
+            {
+                throw new InvalidDataException($"Duplicate node ID '{node.Id}'.");
+            }
+
+            if (node.ArmOrder is not null && node.ArmOrder.Any(arm => string.IsNullOrWhiteSpace(arm.Value)))
+            {
+                throw new InvalidDataException($"Node '{node.Id}' armOrder must not contain empty node IDs.");
+            }
+        }
+
+        var outgoingByNode = nodeDtos.Keys.ToDictionary(id => id, _ => new List<Edge>());
+        var seenEdges = new HashSet<(NodeId From, NodeId To)>();
+
+        foreach (var edge in dto.Edges)
+        {
+            if (edge is null)
+            {
+                throw new InvalidDataException("Map edges must not contain null entries.");
+            }
+
+            if (string.IsNullOrWhiteSpace(edge.From.Value) || string.IsNullOrWhiteSpace(edge.To.Value))
+            {
+                throw new InvalidDataException("Edge 'from' and 'to' node IDs must not be empty.");
+            }
+
+            if (edge.From == edge.To)
+            {
+                throw new InvalidDataException($"Self-loop edge on '{edge.From}' is not allowed.");
+            }
+
+            if (edge.Length <= 0)
+            {
+                throw new InvalidDataException($"Edge {edge.From}->{edge.To} must have positive length.");
+            }
+
+            if (!nodeDtos.ContainsKey(edge.From))
+            {
+                throw new InvalidDataException($"Edge references unknown source node '{edge.From}'.");
+            }
+
+            if (!nodeDtos.ContainsKey(edge.To))
+            {
+                throw new InvalidDataException($"Edge references unknown destination node '{edge.To}'.");
+            }
+
+            if (!seenEdges.Add((edge.From, edge.To)))
+            {
+                throw new InvalidDataException($"Duplicate edge {edge.From}->{edge.To}.");
+            }
+
+            outgoingByNode[edge.From].Add(edge);
+        }
+
+        var nodes = dto.Nodes
+            .Select(n => new Node(n.Id, n.Kind, outgoingByNode[n.Id], n.ArmOrder))
+            .ToList();
+
+        RoadNetwork network;
+        try
+        {
+            network = FromNodes(nodes);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidDataException(ex.Message, ex);
+        }
+
+        foreach (var intersection in network.Intersections)
+        {
+            if (intersection.Phases.Count == 0)
+            {
+                throw new InvalidDataException($"Intersection '{intersection.Id}' has no legal phases.");
+            }
+        }
+
+        return network;
+    }
+
+    public RoadNetworkDto ToDto()
+    {
+        var nodes = Nodes.Values
+            .OrderBy(n => n.Id.Value, StringComparer.Ordinal)
+            .Select(n => new NodeDto(n.Id, n.Kind, n.ArmOrder.Count > 0 ? n.ArmOrder : null))
+            .ToList();
+
+        var edges = Nodes.Values
+            .SelectMany(n => n.OutgoingEdges)
+            .OrderBy(e => e.From.Value, StringComparer.Ordinal)
+            .ThenBy(e => e.To.Value, StringComparer.Ordinal)
+            .ToList();
+
+        return new RoadNetworkDto(nodes, edges);
     }
 
     public INode? GetNodeById(NodeId id)
@@ -178,6 +298,6 @@ public sealed class RoadNetwork : IRoadNetwork
         return GetNodeById(source)?.OutgoingEdges.FirstOrDefault(edge => edge.To == destination);
     }
 
-    public bool TryGetIntersection(NodeId id, [MaybeNullWhen(false)] out IntersectionDefinition intersection) =>
-        _intersections.TryGetValue(id, out intersection);
+    public IntersectionDefinition? GetIntersection(NodeId id) =>
+        _intersections.GetValueOrDefault(id);
 }

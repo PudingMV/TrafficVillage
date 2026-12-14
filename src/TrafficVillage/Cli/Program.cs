@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using TrafficVillage.Core;
 using TrafficVillage.Model;
@@ -10,26 +11,51 @@ if (args.Contains("--help") || args.Contains("-h"))
 
 try
 {
-    CliOptions options = ParseArguments(args);
+    ParsedCliArgs parsedArgs = ParseArguments(args);
+
+    if (parsedArgs.RunExperiment)
+    {
+        string csvPath = parsedArgs.Options.OutputCsvPath ?? "results/experiment.csv";
+
+        var controllers = AppOrchestrator.SupportedControllers
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var results = AppOrchestrator.RunExperiment(
+            controllers: controllers,
+            seeds: [1, 2, 3, 4, 5],
+            durationTicks: parsedArgs.Options.DurationTicks,
+            mapPath: parsedArgs.Options.MapPath,
+            demandPath: parsedArgs.Options.DemandPath,
+            outputCsvPath: csvPath);
+
+        Console.WriteLine($"Experiment complete ({results.Count} runs). Saved to: {parsedArgs.Options.OutputCsvPath}");
+        return 0;
+    }
 
     Console.WriteLine("TrafficVillage - starting simulation...");
-    Console.WriteLine($"  Map:        {options.MapPath ?? "(default)"}");
-    Console.WriteLine($"  Demand:     {options.DemandPath ?? "(default)"}");
-    Console.WriteLine($"  Controller: {options.ControllerName}");
-    Console.WriteLine($"  Seed:       {options.Seed}");
-    Console.WriteLine($"  Duration:   {options.DurationSeconds.ToString("F1", CultureInfo.InvariantCulture)}s " +
-    $"(tick: {options.TickDurationSeconds.ToString("F2", CultureInfo.InvariantCulture)}s)");
+    Console.WriteLine($"  Map:        {parsedArgs.Options.MapPath ?? "(default)"}");
+    Console.WriteLine($"  Demand:     {parsedArgs.Options.DemandPath ?? "(default)"}");
+    Console.WriteLine($"  Controller: {parsedArgs.Options.ControllerName}");
+    Console.WriteLine($"  Seed:       {parsedArgs.Options.Seed}");
+    Console.WriteLine($"  Duration:   {parsedArgs.Options.DurationTicks} s");
     Console.WriteLine();
 
-    AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(options);
+    AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(parsedArgs.Options);
+    var sw = Stopwatch.StartNew();
     SimulationResult result = orchestrator.Run();
+    sw.Stop();
 
-    PrintSummary(result, options.ControllerName);
+    PrintSummary(result, parsedArgs.Options.ControllerName);
 
-    if (!string.IsNullOrWhiteSpace(options.OutputCsvPath))
+    if (!string.IsNullOrWhiteSpace(parsedArgs.Options.OutputCsvPath))
     {
-        AppendResultToCsv(options.OutputCsvPath, options, result);
-        Console.WriteLine($"Results saved to: {options.OutputCsvPath}");
+        AppOrchestrator.AppendResultToCsv(
+            parsedArgs.Options.OutputCsvPath,
+            parsedArgs.Options.ControllerName,
+            result,
+            sw.Elapsed);
+        Console.WriteLine($"Results saved to: {parsedArgs.Options.OutputCsvPath}");
     }
 
     return 0;
@@ -46,15 +72,15 @@ catch (Exception ex)
     return 1;
 }
 
-static CliOptions ParseArguments(string[] args)
+static ParsedCliArgs ParseArguments(string[] args)
 {
     string? mapPath = null;
     string? demandPath = null;
     string controllerName = "noop";
     int seed = 42;
-    double tickDurationSeconds = 1.0;
-    double durationSeconds = 100.0;
+    int durationTicks = 100;
     string? outputCsvPath = null;
+    bool runExperiment = false;
 
     for (int i = 0; i < args.Length; i++)
     {
@@ -103,17 +129,9 @@ static CliOptions ParseArguments(string[] args)
             case "--duration":
             case "-t":
                 string durationRaw = RequireValue();
-                if (!double.TryParse(durationRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out durationSeconds) || durationSeconds <= 0)
+                if (!int.TryParse(durationRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out durationTicks) || durationTicks <= 0)
                 {
-                    throw new ArgumentException($"Duration for {flag} must be a positive number: '{durationRaw}'.");
-                }
-                break;
-
-            case "--tick":
-                string tickRaw = RequireValue();
-                if (!double.TryParse(tickRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out tickDurationSeconds) || tickDurationSeconds <= 0)
-                {
-                    throw new ArgumentException($"Tick duration for {flag} must be a positive number: '{tickRaw}'.");
+                    throw new ArgumentException($"Duration for {flag} must be a positive integer: '{durationRaw}'.");
                 }
                 break;
 
@@ -122,19 +140,25 @@ static CliOptions ParseArguments(string[] args)
                 outputCsvPath = RequireValue();
                 break;
 
+            case "--experiment":
+            case "-e":
+                runExperiment = true;
+                break;
+
             default:
                 throw new ArgumentException($"Unknown option: '{flag}'.");
         }
     }
 
-    return new CliOptions(
-        MapPath: mapPath,
-        DemandPath: demandPath,
-        ControllerName: controllerName,
-        Seed: seed,
-        TickDurationSeconds: tickDurationSeconds,
-        DurationSeconds: durationSeconds,
-        OutputCsvPath: outputCsvPath
+    return new ParsedCliArgs(
+        new CliOptions(
+            MapPath: mapPath,
+            DemandPath: demandPath,
+            ControllerName: controllerName,
+            Seed: seed,
+            DurationTicks: durationTicks,
+            OutputCsvPath: outputCsvPath),
+        RunExperiment: runExperiment
     );
 }
 
@@ -145,53 +169,20 @@ static void PrintSummary(SimulationResult result, string controllerName)
 
     Console.WriteLine("TrafficVillage — simulation complete");
     Console.WriteLine("--------------------------------------------------");
-    Console.WriteLine($"  Controller:            {controllerName}");
-    Console.WriteLine($"  Duration:              {result.DurationSeconds.ToString("F1", inv)} s");
-    Console.WriteLine($"  Seed:                  {result.Seed}");
+    Console.WriteLine($"  Controller:                {controllerName}");
+    Console.WriteLine($"  Duration:                  {result.DurationSeconds.ToString(inv)} s");
+    Console.WriteLine($"  Seed:                      {result.Seed}");
     Console.WriteLine("--------------------------------------------------");
-    Console.WriteLine($"  Total vehicles exited: {m.TotalVehiclesExited}");
-    Console.WriteLine($"  Throughput:            {m.ThroughputPerHour.ToString("F2", inv)} veh/h");
-    Console.WriteLine($"  Average wait time:     {m.AverageWaitTimeSeconds.ToString("F2", inv)} s");
-    Console.WriteLine($"  P95 wait time:         {m.P95WaitTimeSeconds.ToString("F2", inv)} s");
-    Console.WriteLine($"  Max queue length:      {m.MaxQueueLength} veh");
-    Console.WriteLine($"  Average stop count:    {m.AverageStopCount.ToString("F2", inv)} stops/veh");
+    Console.WriteLine($"  Total vehicles exited:     {m.TotalVehiclesExited}");
+    Console.WriteLine($"  Vehicles still in network: {m.VehiclesStillInNetwork}");
+    Console.WriteLine($"  Throughput:                {m.ThroughputPerHour.ToString("F2", inv)} veh/h");
+    Console.WriteLine($"  Average wait time:         {m.AverageWaitTimeSeconds.ToString("F2", inv)} s");
+    Console.WriteLine($"  P95 wait time:             {m.P95WaitTimeSeconds.ToString("F2", inv)} s");
+    Console.WriteLine($"  Max queue length:          {m.MaxQueueLength} veh");
+    Console.WriteLine($"  Average stop count:        {m.AverageStopCount.ToString("F2", inv)} stops/veh");
     Console.WriteLine("--------------------------------------------------");
 }
 
-static void AppendResultToCsv(string path, CliOptions options, SimulationResult result)
-{
-    var inv = CultureInfo.InvariantCulture;
-    SimulationMetrics m = result.Metrics;
-
-    string? directory = Path.GetDirectoryName(path);
-    if (!string.IsNullOrEmpty(directory))
-        Directory.CreateDirectory(directory);
-
-    bool fileExists = File.Exists(path);
-    using var writer = new StreamWriter(path, append: true);
-
-    if (!fileExists)
-    {
-        writer.WriteLine(
-            "Controller,Seed,DurationSeconds,TickDurationSeconds," +
-            "TotalVehiclesExited,ThroughputPerHour,AverageWaitTimeSeconds," +
-            "P95WaitTimeSeconds,MaxQueueLength,AverageStopCount"
-        );
-    }
-
-    writer.WriteLine(string.Join(",",
-        options.ControllerName,
-        result.Seed.ToString(inv),
-        result.DurationSeconds.ToString("F2", inv),
-        options.TickDurationSeconds.ToString("F2", inv),
-        m.TotalVehiclesExited.ToString(inv),
-        m.ThroughputPerHour.ToString("F2", inv),
-        m.AverageWaitTimeSeconds.ToString("F2", inv),
-        m.P95WaitTimeSeconds.ToString("F2", inv),
-        m.MaxQueueLength.ToString(inv),
-        m.AverageStopCount.ToString("F2", inv))
-    );
-}
 
 static void PrintHelp()
 {
@@ -206,9 +197,11 @@ static void PrintHelp()
           -d, --demand <path>       Path to traffic demand profile file
           -c, --controller <name>   Traffic controller algorithm (default: noop)
           -s, --seed <int>          Random seed for reproducibility (default: 42)
-          -t, --duration <seconds>  Simulation duration in seconds (default: 100)
-              --tick <seconds>      Single tick duration in seconds (default: 1.0)
+          -t, --duration <seconds>  Simulation duration in seconds / 1s ticks (default: 100)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
+          -e, --experiment          Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)
         """);
 }
+
+file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment);

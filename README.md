@@ -24,6 +24,16 @@ dotnet test
 dotnet run --project src/TrafficVillage
 ```
 
+## Test coverage
+
+CI runs the tests with coverage and fails when line coverage drops below 90% or branch coverage below 85%. Run the same check locally:
+
+```bash
+dotnet test /p:CollectCoverage=true
+```
+
+The coverage table is printed after the test run. The minimums and the excluded files (`Cli/Program.cs` for now) are set in `tests/TrafficVillage.Tests/TrafficVillage.Tests.csproj`.
+
 ## Project structure
 
 The solution compiles into a single executable application (`TrafficVillage`) and a single test project (`TrafficVillage.Tests`):
@@ -55,9 +65,9 @@ See [docs/architecture.md](docs/architecture.md) for design overview.
 
 ## Resources
 
-- `resources/maps/` — JSON map files (e.g. `single_intersection.json`, `village_01.json`)
+- `resources/maps/` — JSON map files (e.g. `single_intersection.json`, `village_01.json`); `armOrder` lists each node's neighbours clockwise
 - `resources/demand/` — YAML demand scenarios (e.g. `morning_rush.yaml`)
 
 ## CI
 
-GitHub Actions runs `dotnet build` and `dotnet test` on every push and PR to `main` using .NET 10.
+GitHub Actions runs `dotnet build` and `dotnet test` on every push and PR to `main` using .NET 10, and enforces minimum test coverage (see [Test coverage](#test-coverage)).
