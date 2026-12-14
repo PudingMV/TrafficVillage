@@ -13,6 +13,14 @@ try
 {
     ParsedCliArgs parsedArgs = ParseArguments(args);
 
+    if (!string.IsNullOrWhiteSpace(parsedArgs.PlotCsvPath))
+    {
+        string outDir = parsedArgs.Options.OutputCsvPath ?? Path.Combine(Path.GetDirectoryName(parsedArgs.PlotCsvPath) ?? ".", "charts");
+        var files = AppOrchestrator.GenerateChartsFromCsv(parsedArgs.PlotCsvPath, outDir);
+        Console.WriteLine($"Generated {files.Count} charts in: {outDir}");
+        return 0;
+    }
+
     if (parsedArgs.RunExperiment)
     {
         string csvPath = parsedArgs.Options.OutputCsvPath ?? "results/experiment.csv";
@@ -81,6 +89,7 @@ static ParsedCliArgs ParseArguments(string[] args)
     int durationTicks = 100;
     string? outputCsvPath = null;
     bool runExperiment = false;
+    string? plotCsvPath = null;
 
     for (int i = 0; i < args.Length; i++)
     {
@@ -145,6 +154,11 @@ static ParsedCliArgs ParseArguments(string[] args)
                 runExperiment = true;
                 break;
 
+            case "--plot":
+            case "-p":
+                plotCsvPath = RequireValue();
+                break;
+
             default:
                 throw new ArgumentException($"Unknown option: '{flag}'.");
         }
@@ -158,7 +172,8 @@ static ParsedCliArgs ParseArguments(string[] args)
             Seed: seed,
             DurationTicks: durationTicks,
             OutputCsvPath: outputCsvPath),
-        RunExperiment: runExperiment
+        RunExperiment: runExperiment,
+        PlotCsvPath: plotCsvPath
     );
 }
 
@@ -201,7 +216,8 @@ static void PrintHelp()
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
           -e, --experiment          Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)
+          -p, --plot                Creates a plot from given csv file
         """);
 }
 
-file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment);
+file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment, string? PlotCsvPath);
