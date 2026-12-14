@@ -65,7 +65,7 @@ See [docs/architecture.md](docs/architecture.md) for design overview.
 
 ## Resources
 
-- `resources/maps/` — JSON map files (e.g. `single_intersection.json`, `village_01.json`)
+- `resources/maps/` — JSON map files (e.g. `single_intersection.json`, `village_01.json`); `armOrder` lists each node's neighbours clockwise
 - `resources/demand/` — YAML demand scenarios (e.g. `morning_rush.yaml`)
 
 ## CI

@@ -47,8 +47,7 @@ public sealed class JsonMapLoaderTests : IDisposable
             }
             """);
 
-        IMapLoader interfaceLoader = new JsonMapLoader();
-        var network = interfaceLoader.Load(path);
+        var network = JsonMapLoader.Load(path);
 
         network.GetNodeById(new NodeId("W"))!.Kind.Should().Be(NodeKind.Entry);
         network.GetNodeById(new NodeId("C"))!.ArmOrder.Should().Equal(new NodeId("W"), new NodeId("E"));

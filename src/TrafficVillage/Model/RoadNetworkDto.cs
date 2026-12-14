@@ -7,7 +7,7 @@ public sealed record NodeDto(
 
 /// <summary>
 ///  Road Network serializable DTO, used for loading and saving to file
-/// </summary
+/// </summary>
 public sealed record RoadNetworkDto(
     IReadOnlyList<NodeDto> Nodes,
     IReadOnlyList<Edge> Edges);

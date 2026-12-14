@@ -6,7 +6,7 @@ namespace TrafficVillage.Simulation.Engine.RoadNetwork;
 /// <summary>
 /// Loads and saves road network maps from/to JSON files.
 /// </summary>
-public sealed class JsonMapLoader : IMapLoader
+public sealed class JsonMapLoader
 {
     public static RoadNetwork Load(string path)
     {
@@ -46,6 +46,4 @@ public sealed class JsonMapLoader : IMapLoader
         var json = JsonSerializer.Serialize(network.ToDto(), JsonSerializerOptions.Web) + "\n";
         File.WriteAllText(path, json);
     }
-
-    IRoadNetwork IMapLoader.Load(string path) => Load(path);
 }
