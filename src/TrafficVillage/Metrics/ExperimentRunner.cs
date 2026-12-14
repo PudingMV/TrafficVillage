@@ -7,14 +7,12 @@ namespace TrafficVillage.Metrics;
 public sealed record ExperimentPlan(
     IReadOnlyList<string> Controllers,
     IReadOnlyList<int> Seeds,
-    int DurationTicks,
-    int TickDurationSeconds = 1);
+    int DurationTicks);
 
 public sealed record ExperimentRunResult(
     string ControllerName,
     SimulationResult Result,
-    TimeSpan WallTime,
-    int TickDurationSeconds = 1);
+    TimeSpan WallTime);
 
 public sealed class ExperimentRunner
 {
@@ -35,14 +33,13 @@ public sealed class ExperimentRunner
             {
                 var config = new SimulationConfig(
                     Seed: seed,
-                    TickDurationSeconds: plan.TickDurationSeconds,
                     DurationTicks: plan.DurationTicks);
 
                 var sw = Stopwatch.StartNew();
                 SimulationResult simResult = _runSimulation(controller, config);
                 sw.Stop();
 
-                results.Add(new ExperimentRunResult(controller, simResult, sw.Elapsed, plan.TickDurationSeconds));
+                results.Add(new ExperimentRunResult(controller, simResult, sw.Elapsed));
             }
         }
 
@@ -63,7 +60,7 @@ public sealed class ExperimentRunner
         if (writeHeader)
         {
             writer.WriteLine(
-                "Controller,Seed,DurationSeconds,TickDurationSeconds,WallTimeMs," +
+                "Controller,Seed,DurationSeconds,WallTimeMs," +
                 "TotalVehiclesExited,VehiclesStillInNetwork,ThroughputPerHour," +
                 "AverageWaitTimeSeconds,P95WaitTimeSeconds,MaxQueueLength,AverageStopCount");
         }
@@ -75,7 +72,6 @@ public sealed class ExperimentRunner
                 run.ControllerName,
                 run.Result.Seed.ToString(inv),
                 run.Result.DurationSeconds.ToString("F2", inv),
-                run.TickDurationSeconds.ToString(inv),
                 run.WallTime.TotalMilliseconds.ToString("F1", inv),
                 m.TotalVehiclesExited.ToString(inv),
                 m.VehiclesStillInNetwork.ToString(inv),

@@ -10,7 +10,6 @@ public sealed class StandardMetricsCollector : IMetricsCollector
         public bool WasWaiting { get; set; }
         public int StopCount { get; set; }
     }
-    private readonly int _tickDurationSeconds;
     private readonly List<int> _exitedStopCounts = [];
     private readonly List<int> _exitedWaitTicks = [];
     private readonly Dictionary<VehicleId, VehicleTracker> _trackers = [];
@@ -18,12 +17,6 @@ public sealed class StandardMetricsCollector : IMetricsCollector
 
     private int _maxQueueLength;
     private int _lastTick;
-
-    public StandardMetricsCollector(int tickDurationSeconds)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tickDurationSeconds);
-        _tickDurationSeconds = tickDurationSeconds;
-    }
 
     public void OnTick(NetworkState state)
     {
@@ -78,15 +71,15 @@ public sealed class StandardMetricsCollector : IMetricsCollector
     {
         int exitedCount = _exitedWaitTicks.Count;
         int stillInNetwork = _trackers.Count;
-        double simulatedHours = ((long)_lastTick * _tickDurationSeconds) / 3600.0;
+        double simulatedHours = _lastTick / 3600.0;
 
 
         double avgWaitSeconds, p95WaitSeconds, avgStops, throughput;
 
         if (exitedCount > 0)
         {
-            avgWaitSeconds = _exitedWaitTicks.Average() * _tickDurationSeconds;
-            p95WaitSeconds = CalculatePercentile(_exitedWaitTicks, 0.95) * _tickDurationSeconds;
+            avgWaitSeconds = _exitedWaitTicks.Average();
+            p95WaitSeconds = CalculatePercentile(_exitedWaitTicks, 0.95);
             avgStops = _exitedStopCounts.Average();
         }
         else

@@ -36,7 +36,6 @@ public sealed class SimulationManager : ISimulationManager
         ArgumentNullException.ThrowIfNull(controllers);
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(config);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.TickDurationSeconds);
         ArgumentOutOfRangeException.ThrowIfNegative(config.DurationTicks);
 
         ValidateDemand(demand);
@@ -65,7 +64,7 @@ public sealed class SimulationManager : ISimulationManager
 
         return new SimulationResult(
             metrics.Finalize(),
-            (long)config.DurationTicks * config.TickDurationSeconds,
+            config.DurationTicks,
             config.Seed);
     }
 

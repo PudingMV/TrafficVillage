@@ -74,6 +74,8 @@ public sealed class TrafficSimulation
     {
         _signals.Advance();
 
+        var discharged = new HashSet<MovementId>();
+
         foreach (var (intersectionId, movementQueues) in _queues)
         {
             foreach (var (movementId, queue) in movementQueues)
@@ -81,6 +83,7 @@ public sealed class TrafficSimulation
                 if (queue.Count > 0 && _signals.IsMovementGreen(intersectionId, movementId))
                 {
                     queue.Dequeue().EnterNextEdge();
+                    discharged.Add(movementId);
                 }
             }
         }
@@ -105,7 +108,19 @@ public sealed class TrafficSimulation
 
                     if (_movementLookup.TryGetValue((intersectionId, incoming, outgoing), out var movementId))
                     {
-                        _queues[intersectionId][movementId].Enqueue(vehicle);
+                        var queue = _queues[intersectionId][movementId];
+
+                        // Cross immediately on an empty green approach instead of leaving a 1-tick ghost queue.
+                        if (queue.Count == 0
+                            && _signals.IsMovementGreen(intersectionId, movementId)
+                            && discharged.Add(movementId))
+                        {
+                            vehicle.EnterNextEdge();
+                        }
+                        else
+                        {
+                            queue.Enqueue(vehicle);
+                        }
                     }
                     else
                     {

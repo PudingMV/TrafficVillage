@@ -6,7 +6,7 @@ namespace TrafficVillage.Model;
 ///
 /// <param name="From">The starting node of the edge.</param>
 /// <param name="To">The ending node of the edge.</param>
-/// <param name="Length">The length of the edge in ticks. Means how many simulation ticks vehicle must spend (moving)
+/// <param name="Length">The length of the edge in seconds. Means how many simulation seconds vehicle must spend (moving)
 /// on this edge in order to pass it.</param>
 public sealed record Edge(
     NodeId From,

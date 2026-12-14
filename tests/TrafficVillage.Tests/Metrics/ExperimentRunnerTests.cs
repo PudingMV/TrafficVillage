@@ -21,14 +21,13 @@ public sealed class ExperimentRunnerTests
         var runner = new ExperimentRunner((controller, config) =>
         {
             recordedCalls.Add((controller, config));
-            return CreateDummyResult(config.Seed, (long)config.DurationTicks * config.TickDurationSeconds);
+            return CreateDummyResult(config.Seed, config.DurationTicks);
         });
 
         var plan = new ExperimentPlan(
             Controllers: ["noop", "simpletimer"],
             Seeds: [10, 20, 30],
-            DurationTicks: 600,
-            TickDurationSeconds: 2);
+            DurationTicks: 600);
 
         var results = runner.Run(plan);
 
@@ -43,9 +42,7 @@ public sealed class ExperimentRunnerTests
             ("simpletimer", 20),
             ("simpletimer", 30));
 
-        recordedCalls.Should().OnlyContain(c =>
-            c.Config.DurationTicks == 600 &&
-            c.Config.TickDurationSeconds == 2);
+        recordedCalls.Should().OnlyContain(c => c.Config.DurationTicks == 600);
 
         results.Should().OnlyContain(r => r.WallTime >= TimeSpan.Zero);
     }
@@ -85,11 +82,11 @@ public sealed class ExperimentRunnerTests
 
             lines.Should().HaveCount(2);
             lines[0].Should().Be(
-                "Controller,Seed,DurationSeconds,TickDurationSeconds,WallTimeMs," +
+                "Controller,Seed,DurationSeconds,WallTimeMs," +
                 "TotalVehiclesExited,VehiclesStillInNetwork,ThroughputPerHour," +
                 "AverageWaitTimeSeconds,P95WaitTimeSeconds,MaxQueueLength,AverageStopCount");
 
-            lines[1].Should().Be("simpletimer,42,1800.00,1,15.4,100,4,200.25,12.35,30.50,7,1.50");
+            lines[1].Should().Be("simpletimer,42,1800.00,15.4,100,4,200.25,12.35,30.50,7,1.50");
         }
         finally
         {
@@ -111,14 +108,12 @@ public sealed class ExperimentRunnerTests
             var firstRun = new ExperimentRunResult(
                 ControllerName: "noop",
                 Result: CreateDummyResult(seed: 1, durationSeconds: 100),
-                WallTime: TimeSpan.FromMilliseconds(10.0),
-                TickDurationSeconds: 1);
+                WallTime: TimeSpan.FromMilliseconds(10.0));
 
             var secondRun = new ExperimentRunResult(
                 ControllerName: "simpletimer",
                 Result: CreateDummyResult(seed: 2, durationSeconds: 200),
-                WallTime: TimeSpan.FromMilliseconds(25.5),
-                TickDurationSeconds: 2);
+                WallTime: TimeSpan.FromMilliseconds(25.5));
 
             ExperimentRunner.ExportToCsv(csvPath, [firstRun], append: true);
             ExperimentRunner.ExportToCsv(csvPath, [secondRun], append: true);
@@ -127,11 +122,11 @@ public sealed class ExperimentRunnerTests
 
             lines.Should().HaveCount(3);
             lines[0].Should().Be(
-                "Controller,Seed,DurationSeconds,TickDurationSeconds,WallTimeMs," +
+                "Controller,Seed,DurationSeconds,WallTimeMs," +
                 "TotalVehiclesExited,VehiclesStillInNetwork,ThroughputPerHour," +
                 "AverageWaitTimeSeconds,P95WaitTimeSeconds,MaxQueueLength,AverageStopCount");
-            lines[1].Should().Be("noop,1,100.00,1,10.0,0,0,0.00,0.00,0.00,0,0.00");
-            lines[2].Should().Be("simpletimer,2,200.00,2,25.5,0,0,0.00,0.00,0.00,0,0.00");
+            lines[1].Should().Be("noop,1,100.00,10.0,0,0,0.00,0.00,0.00,0,0.00");
+            lines[2].Should().Be("simpletimer,2,200.00,25.5,0,0,0.00,0.00,0.00,0,0.00");
         }
         finally
         {

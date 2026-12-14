@@ -25,7 +25,6 @@ try
             controllers: controllers,
             seeds: [1, 2, 3, 4, 5],
             durationTicks: parsedArgs.Options.DurationTicks,
-            tickDurationSeconds: parsedArgs.Options.TickDurationSeconds,
             mapPath: parsedArgs.Options.MapPath,
             demandPath: parsedArgs.Options.DemandPath,
             outputCsvPath: csvPath);
@@ -39,8 +38,7 @@ try
     Console.WriteLine($"  Demand:     {parsedArgs.Options.DemandPath ?? "(default)"}");
     Console.WriteLine($"  Controller: {parsedArgs.Options.ControllerName}");
     Console.WriteLine($"  Seed:       {parsedArgs.Options.Seed}");
-    Console.WriteLine($"  Duration:   {parsedArgs.Options.DurationTicks} ticks " +
-    $"(tick: {parsedArgs.Options.TickDurationSeconds}s)");
+    Console.WriteLine($"  Duration:   {parsedArgs.Options.DurationTicks} s");
     Console.WriteLine();
 
     AppOrchestrator orchestrator = AppOrchestrator.CreateFromOptions(parsedArgs.Options);
@@ -56,8 +54,7 @@ try
             parsedArgs.Options.OutputCsvPath,
             parsedArgs.Options.ControllerName,
             result,
-            sw.Elapsed,
-            parsedArgs.Options.TickDurationSeconds);
+            sw.Elapsed);
         Console.WriteLine($"Results saved to: {parsedArgs.Options.OutputCsvPath}");
     }
 
@@ -81,7 +78,6 @@ static ParsedCliArgs ParseArguments(string[] args)
     string? demandPath = null;
     string controllerName = "noop";
     int seed = 42;
-    int tickDurationSeconds = 1;
     int durationTicks = 100;
     string? outputCsvPath = null;
     bool runExperiment = false;
@@ -139,14 +135,6 @@ static ParsedCliArgs ParseArguments(string[] args)
                 }
                 break;
 
-            case "--tick":
-                string tickRaw = RequireValue();
-                if (!int.TryParse(tickRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out tickDurationSeconds) || tickDurationSeconds <= 0)
-                {
-                    throw new ArgumentException($"Tick duration for {flag} must be a positive integer: '{tickRaw}'.");
-                }
-                break;
-
             case "--out":
             case "-o":
                 outputCsvPath = RequireValue();
@@ -168,7 +156,6 @@ static ParsedCliArgs ParseArguments(string[] args)
             DemandPath: demandPath,
             ControllerName: controllerName,
             Seed: seed,
-            TickDurationSeconds: tickDurationSeconds,
             DurationTicks: durationTicks,
             OutputCsvPath: outputCsvPath),
         RunExperiment: runExperiment
@@ -196,6 +183,7 @@ static void PrintSummary(SimulationResult result, string controllerName)
     Console.WriteLine("--------------------------------------------------");
 }
 
+
 static void PrintHelp()
 {
     Console.WriteLine("""
@@ -209,8 +197,7 @@ static void PrintHelp()
           -d, --demand <path>       Path to traffic demand profile file
           -c, --controller <name>   Traffic controller algorithm (default: noop)
           -s, --seed <int>          Random seed for reproducibility (default: 42)
-          -t, --duration <ticks>    Simulation duration in ticks (default: 100)
-              --tick <seconds>      Single tick duration in seconds (default: 1)
+          -t, --duration <seconds>  Simulation duration in seconds / 1s ticks (default: 100)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
           -e, --experiment          Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)

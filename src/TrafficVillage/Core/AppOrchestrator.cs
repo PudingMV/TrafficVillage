@@ -18,7 +18,6 @@ public sealed record CliOptions(
     string? DemandPath,
     string ControllerName,
     int Seed,
-    int TickDurationSeconds,
     int DurationTicks,
     string? OutputCsvPath
 );
@@ -51,7 +50,7 @@ public sealed class AppOrchestrator
             DemandProfile.Empty,
             new Dictionary<NodeId, ITrafficController>(),
             new NullMetricsCollector(),
-            new SimulationConfig(Seed: 42, TickDurationSeconds: 1, DurationTicks: 100));
+            new SimulationConfig(Seed: 42, DurationTicks: 100));
 
     public static readonly IReadOnlySet<string> SupportedControllers =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -75,7 +74,6 @@ public sealed class AppOrchestrator
 
         var config = new SimulationConfig(
             Seed: options.Seed,
-            TickDurationSeconds: options.TickDurationSeconds,
             DurationTicks: options.DurationTicks
         );
 
@@ -90,12 +88,11 @@ public sealed class AppOrchestrator
             : DemandGenerator.GenerateRandom(
                 network.Nodes.Values,
                 options.DurationTicks,
-                options.TickDurationSeconds,
                 options.Seed);
 
         var controllers = CreateControllers(options.ControllerName, simulation.Network);
 
-        var metrics = new StandardMetricsCollector(config.TickDurationSeconds);
+        var metrics = new StandardMetricsCollector();
 
         return new AppOrchestrator(
             simulation,
@@ -139,12 +136,11 @@ public sealed class AppOrchestrator
         IReadOnlyList<string> controllers,
         IReadOnlyList<int> seeds,
         int durationTicks,
-        int tickDurationSeconds = 1,
         string? mapPath = null,
         string? demandPath = null,
         string? outputCsvPath = null)
     {
-        var plan = new ExperimentPlan(controllers, seeds, durationTicks, tickDurationSeconds);
+        var plan = new ExperimentPlan(controllers, seeds, durationTicks);
 
         var runner = new ExperimentRunner((controller, config) =>
         {
@@ -153,7 +149,6 @@ public sealed class AppOrchestrator
                 DemandPath: demandPath,
                 ControllerName: controller,
                 Seed: config.Seed,
-                TickDurationSeconds: config.TickDurationSeconds,
                 DurationTicks: config.DurationTicks,
                 OutputCsvPath: null
             );
@@ -175,10 +170,9 @@ public sealed class AppOrchestrator
         string path,
         string controllerName,
         SimulationResult result,
-        TimeSpan wallTime,
-        int tickDurationSeconds)
+        TimeSpan wallTime)
     {
-        var runResult = new ExperimentRunResult(controllerName, result, wallTime, tickDurationSeconds);
+        var runResult = new ExperimentRunResult(controllerName, result, wallTime);
         ExperimentRunner.ExportToCsv(path, [runResult], append: true);
     }
 }
