@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using TrafficVillage.Core;
 using TrafficVillage.Model;
+using TrafficVillage.Simulation.Controllers.Rl;
 
 if (args.Contains("--help") || args.Contains("-h"))
 {
@@ -21,6 +22,41 @@ try
         return 0;
     }
 
+    if (parsedArgs.RunTrain)
+    {
+        string modelPath = parsedArgs.Options.ModelPath ?? "rl-policy.json";
+        Console.WriteLine("TrafficVillage - training RL controller...");
+        Console.WriteLine($"  Map:      {parsedArgs.Options.MapPath ?? "(random per episode)"}");
+        Console.WriteLine($"  Demand:   {parsedArgs.Options.DemandPath ?? "(random per episode)"}");
+        Console.WriteLine($"  Episodes: {parsedArgs.Episodes}");
+        Console.WriteLine($"  Duration: {parsedArgs.Options.DurationTicks} s");
+        Console.WriteLine($"  Seed:     {parsedArgs.Options.Seed}");
+        Console.WriteLine($"  Model:    {modelPath}");
+        Console.WriteLine();
+
+        var trainConfig = new RlTrainingConfig(
+            Episodes: parsedArgs.Episodes,
+            DurationTicks: parsedArgs.Options.DurationTicks,
+            Seed: parsedArgs.Options.Seed,
+            MapPath: parsedArgs.Options.MapPath,
+            DemandPath: parsedArgs.Options.DemandPath,
+            ModelOutputPath: modelPath);
+
+        var trainResult = RlTrainer.Train(trainConfig, (ep, avgWait, totalReward) =>
+        {
+            if (ep == 1 || ep % 10 == 0 || ep == parsedArgs.Episodes)
+            {
+                Console.WriteLine(
+                    $"  Episode {ep,4}/{parsedArgs.Episodes}: avgWait={avgWait.ToString("F2", CultureInfo.InvariantCulture)}s, reward={totalReward.ToString("F1", CultureInfo.InvariantCulture)}");
+            }
+        });
+
+        Console.WriteLine();
+        Console.WriteLine($"Training complete. Best avg wait: {trainResult.BestAverageWaitSeconds.ToString("F2", CultureInfo.InvariantCulture)}s (initial: {trainResult.InitialAverageWaitSeconds.ToString("F2", CultureInfo.InvariantCulture)}s)");
+        Console.WriteLine($"Saved best policy to: {modelPath}");
+        return 0;
+    }
+
     if (parsedArgs.RunExperiment)
     {
         string csvPath = parsedArgs.Options.OutputCsvPath ?? "results/experiment.csv";
@@ -29,15 +65,20 @@ try
             .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        var seeds = Enumerable.Range(1, parsedArgs.Seeds).ToList();
+
         var results = AppOrchestrator.RunExperiment(
             controllers: controllers,
-            seeds: [1, 2, 3, 4, 5],
+            seeds: seeds,
             durationTicks: parsedArgs.Options.DurationTicks,
             mapPath: parsedArgs.Options.MapPath,
             demandPath: parsedArgs.Options.DemandPath,
-            outputCsvPath: csvPath);
+            outputCsvPath: csvPath,
+            modelPath: parsedArgs.Options.ModelPath,
+            demandScale: parsedArgs.Options.DemandScale);
 
-        Console.WriteLine($"Experiment complete ({results.Count} runs). Saved to: {parsedArgs.Options.OutputCsvPath}");
+        Console.WriteLine($"Experiment complete ({results.Count} runs, seeds=1..{parsedArgs.Seeds}, demandScale={parsedArgs.Options.DemandScale.ToString("F2", CultureInfo.InvariantCulture)}). Saved to: {csvPath}");
+        PrintExperimentSummary(results);
         return 0;
     }
 
@@ -88,8 +129,13 @@ static ParsedCliArgs ParseArguments(string[] args)
     int seed = 42;
     int durationTicks = 100;
     string? outputCsvPath = null;
+    string? modelPath = null;
     bool runExperiment = false;
     string? plotCsvPath = null;
+    bool runTrain = false;
+    int episodes = 50;
+    int seeds = 5;
+    double demandScale = 1.0;
 
     for (int i = 0; i < args.Length; i++)
     {
@@ -159,6 +205,38 @@ static ParsedCliArgs ParseArguments(string[] args)
                 plotCsvPath = RequireValue();
                 break;
 
+            case "--train":
+                runTrain = true;
+                break;
+
+            case "--episodes":
+                string episodesRaw = RequireValue();
+                if (!int.TryParse(episodesRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out episodes) || episodes <= 0)
+                {
+                    throw new ArgumentException($"Episodes for {flag} must be a positive integer: '{episodesRaw}'.");
+                }
+                break;
+
+            case "--model":
+                modelPath = RequireValue();
+                break;
+
+            case "--seeds":
+                string seedsRaw = RequireValue();
+                if (!int.TryParse(seedsRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out seeds) || seeds <= 0)
+                {
+                    throw new ArgumentException($"Seeds for {flag} must be a positive integer: '{seedsRaw}'.");
+                }
+                break;
+
+            case "--demand-scale":
+                string scaleRaw = RequireValue();
+                if (!double.TryParse(scaleRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out demandScale) || demandScale <= 0 || double.IsNaN(demandScale) || double.IsInfinity(demandScale))
+                {
+                    throw new ArgumentException($"Demand scale for {flag} must be a positive number: '{scaleRaw}'.");
+                }
+                break;
+
             default:
                 throw new ArgumentException($"Unknown option: '{flag}'.");
         }
@@ -171,9 +249,14 @@ static ParsedCliArgs ParseArguments(string[] args)
             ControllerName: controllerName,
             Seed: seed,
             DurationTicks: durationTicks,
-            OutputCsvPath: outputCsvPath),
+            OutputCsvPath: outputCsvPath,
+            ModelPath: modelPath,
+            DemandScale: demandScale),
         RunExperiment: runExperiment,
-        PlotCsvPath: plotCsvPath
+        PlotCsvPath: plotCsvPath,
+        RunTrain: runTrain,
+        Episodes: episodes,
+        Seeds: seeds
     );
 }
 
@@ -215,9 +298,48 @@ static void PrintHelp()
           -t, --duration <seconds>  Simulation duration in seconds / 1s ticks (default: 100)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
-          -e, --experiment          Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)
-          -p, --plot                Creates a plot from given csv file
+          -e, --experiment <path>   Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)
+          -p, --plot <csv-path>     Creates a plot from existing csv file (use --out to set output directory)
+          --train                   Train the RL controller and save weights to --model (default: rl-policy.json)
+          --episodes <int>          Number of training episodes for --train (default: 50)
+          --model <path>            Path to RL policy JSON file for --train or --controller rl
+          --seeds <int>             Number of seeds (1..N) for --experiment (default: 5)
+          --demand-scale <double>   Multiplier for random demand rate (default: 1.0)
         """);
 }
 
-file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment, string? PlotCsvPath);
+static void PrintExperimentSummary(IReadOnlyList<TrafficVillage.Metrics.ExperimentRunResult> results)
+{
+    var inv = CultureInfo.InvariantCulture;
+    Console.WriteLine();
+    Console.WriteLine("Controller    | Avg Wait (s)      | P95 Wait (s)      | Throughput (veh/h)  | Avg Stops");
+    Console.WriteLine("--------------+-------------------+-------------------+---------------------+------------");
+
+    foreach (var group in results.GroupBy(r => r.ControllerName).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+    {
+        var waits = group.Select(r => r.Result.Metrics.AverageWaitTimeSeconds).ToArray();
+        var p95s = group.Select(r => r.Result.Metrics.P95WaitTimeSeconds).ToArray();
+        var tps = group.Select(r => r.Result.Metrics.ThroughputPerHour).ToArray();
+        var stops = group.Select(r => r.Result.Metrics.AverageStopCount).ToArray();
+
+        Console.WriteLine(
+            $"{group.Key,-13} | {FormatMeanCi(waits, inv),-17} | {FormatMeanCi(p95s, inv),-17} | {FormatMeanCi(tps, inv, "F0"),-19} | {stops.Average().ToString("F2", inv)}");
+    }
+
+    static string FormatMeanCi(double[] values, CultureInfo inv, string fmt = "F2")
+    {
+        double mean = values.Average();
+        if (values.Length <= 1)
+        {
+            return mean.ToString(fmt, inv);
+        }
+
+        double variance = values.Sum(v => (v - mean) * (v - mean)) / (values.Length - 1);
+        double se = Math.Sqrt(variance / values.Length);
+        double t = values.Length >= 20 ? 2.093 : 2.776;
+        double ci = t * se;
+        return $"{mean.ToString(fmt, inv)} +/- {ci.ToString(fmt, inv)}";
+    }
+}
+
+file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment, string? PlotCsvPath, bool RunTrain, int Episodes, int Seeds);

@@ -35,7 +35,8 @@ public static class ChartExporter
             ("p95_wait_time.png", "P95 Wait Time by Controller", "P95 Wait Time [s]", r => r.P95WaitTimeSeconds),
             ("throughput.png", "Throughput by Controller", "Throughput [veh/h]", r => r.ThroughputPerHour),
             ("max_queue_length.png", "Max Queue Length by Controller", "Max Queue [veh]", r => r.MaxQueueLength),
-            ("wall_time.png", "Simulation Wall Time by Controller", "Wall Time [ms]", r => r.WallTimeMs)
+            ("wall_time.png", "Simulation Wall Time by Controller", "Wall Time [ms]", r => r.WallTimeMs),
+            ("average_stop_count.png", "Average Number of Stops by Vehicle", "Stop Count", r => r.AverageStopCount)
         };
 
         var generatedFiles = new List<string>(charts.Length);
@@ -77,6 +78,17 @@ public static class ChartExporter
         int iMaxQueue = GetCol("MaxQueueLength");
         int iAvgStops = GetCol("AverageStopCount");
 
+        int maxRequiredIndex = new[]
+        {
+            iController,
+            iWallTime,
+            iThroughput,
+            iAvgWait,
+            iP95Wait,
+            iMaxQueue,
+            iAvgStops
+        }.Max();
+
         var inv = CultureInfo.InvariantCulture;
         var rows = new List<CsvMetricRow>(lines.Length - 1);
 
@@ -89,6 +101,13 @@ public static class ChartExporter
             }
 
             string[] parts = line.Split(',');
+            if (parts.Length <= maxRequiredIndex)
+            {
+                throw new InvalidDataException(
+                    $"Malformed CSV row at line {lineIdx + 1} in '{csvPath}': " +
+                    $"expected at least {maxRequiredIndex + 1} columns, found {parts.Length}.");
+            }
+
             rows.Add(new CsvMetricRow(
                 Controller: parts[iController].Trim(),
                 WallTimeMs: double.Parse(parts[iWallTime], inv),

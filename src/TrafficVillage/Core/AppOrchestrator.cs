@@ -2,6 +2,7 @@ using TrafficVillage.Metrics;
 using TrafficVillage.Model;
 using TrafficVillage.Simulation;
 using TrafficVillage.Simulation.Controllers;
+using TrafficVillage.Simulation.Controllers.Rl;
 using TrafficVillage.Simulation.Engine.RoadNetwork;
 using TrafficVillage.Simulation.Engine.Traffic;
 
@@ -18,7 +19,9 @@ public sealed record CliOptions(
     string ControllerName,
     int Seed,
     int DurationTicks,
-    string? OutputCsvPath
+    string? OutputCsvPath,
+    string? ModelPath = null,
+    double DemandScale = 1.0
 );
 
 public sealed class AppOrchestrator
@@ -57,7 +60,8 @@ public sealed class AppOrchestrator
             "noop",
             "simpletimer",
             "ticket",
-            "priority"
+            "priority",
+            "rl"
         };
 
     public static AppOrchestrator CreateFromOptions(CliOptions options)
@@ -87,9 +91,10 @@ public sealed class AppOrchestrator
             : DemandGenerator.GenerateRandom(
                 network.Nodes.Values,
                 options.DurationTicks,
-                options.Seed);
+                options.Seed,
+                demandScale: options.DemandScale);
 
-        var controllers = CreateControllers(options.ControllerName, simulation.Network);
+        var controllers = CreateControllers(options.ControllerName, simulation.Network, options.ModelPath);
 
         var metrics = new StandardMetricsCollector();
 
@@ -104,7 +109,8 @@ public sealed class AppOrchestrator
 
     private static Dictionary<NodeId, ITrafficController> CreateControllers(
         string name,
-        IRoadNetwork network)
+        IRoadNetwork network,
+        string? modelPath)
     {
         return name.ToLowerInvariant() switch
         {
@@ -116,8 +122,33 @@ public sealed class AppOrchestrator
                 ITrafficController (intersection) => new TicketRoundRobinController(intersection)),
             "priority" => network.Intersections.ToDictionary(intersection => intersection.Id,
                 ITrafficController (intersection) => new DynamicPriorityController(intersection)),
+            "rl" => CreateRlControllers(network, modelPath),
             _ => throw new ArgumentException($"Unknown controller: {name}", nameof(name))
         };
+    }
+
+    private static Dictionary<NodeId, ITrafficController> CreateRlControllers(
+        IRoadNetwork network,
+        string? modelPath)
+    {
+        RlPolicyNetwork policy;
+        if (!string.IsNullOrWhiteSpace(modelPath))
+        {
+            policy = RlPolicyNetwork.Load(modelPath);
+        }
+        else if (File.Exists("rl-policy.json"))
+        {
+            policy = RlPolicyNetwork.Load("rl-policy.json");
+        }
+        else
+        {
+            policy = RlPolicyNetwork.CreateRandom();
+        }
+
+        var shared = new RlTrafficController(network, policy);
+        return network.Intersections.ToDictionary(
+            intersection => intersection.Id,
+            ITrafficController (_) => shared);
     }
 
     public SimulationResult Run() =>
@@ -130,7 +161,9 @@ public sealed class AppOrchestrator
         int durationTicks,
         string? mapPath = null,
         string? demandPath = null,
-        string? outputCsvPath = null)
+        string? outputCsvPath = null,
+        string? modelPath = null,
+        double demandScale = 1.0)
     {
         var plan = new ExperimentPlan(controllers, seeds, durationTicks);
 
@@ -142,7 +175,9 @@ public sealed class AppOrchestrator
                 ControllerName: controller,
                 Seed: config.Seed,
                 DurationTicks: config.DurationTicks,
-                OutputCsvPath: null
+                OutputCsvPath: null,
+                ModelPath: modelPath,
+                DemandScale: demandScale
             );
 
             return CreateFromOptions(options).Run();

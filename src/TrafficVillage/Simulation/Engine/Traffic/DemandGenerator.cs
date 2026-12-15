@@ -23,9 +23,14 @@ public static class DemandGenerator
         IEnumerable<INode> nodes,
         int durationTicks,
         int seed,
-        int startSecondOfDay = DefaultStartSecondOfDay)
+        int startSecondOfDay = DefaultStartSecondOfDay,
+        double demandScale = 1.0)
     {
         ArgumentNullException.ThrowIfNull(nodes);
+        if (demandScale <= 0 || double.IsNaN(demandScale) || double.IsInfinity(demandScale))
+        {
+            throw new ArgumentOutOfRangeException(nameof(demandScale), "Demand scale must be a positive finite number.");
+        }
 
         if (durationTicks <= 0)
         {
@@ -57,7 +62,7 @@ public static class DemandGenerator
             var frac = (secondOfDay - (hour * 3600.0)) / 3600.0;
             var weight = HourlyWeights[hour] + ((HourlyWeights[(hour + 1) % 24] - HourlyWeights[hour]) * frac);
 
-            var lambda = baseRatePerSecond * weight;
+            var lambda = baseRatePerSecond * weight * demandScale;
             var count = Math.Min(SamplePoisson(lambda, rng), MaxTotalTrips - generated);
 
             if (count == 0)

@@ -12,7 +12,7 @@ public sealed class ChartExporterTests
         "P95WaitTimeSeconds,MaxQueueLength,AverageStopCount";
 
     [Fact]
-    public void GenerateChartsFromCsv_ShouldCreateFiveValidPngFiles_WhenCsvIsValid()
+    public void GenerateChartsFromCsv_ShouldCreateSixValidPngFiles_WhenCsvIsValid()
     {
         var tempDir = CreateTempDir();
         var csvPath = Path.Combine(tempDir, "experiment.csv");
@@ -31,7 +31,7 @@ public sealed class ChartExporterTests
 
             var generatedFiles = ChartExporter.GenerateChartsFromCsv(csvPath, chartsDir);
 
-            generatedFiles.Should().HaveCount(5);
+            generatedFiles.Should().HaveCount(6);
 
             byte[] pngSignature = [0x89, 0x50, 0x4E, 0x47];
             foreach (string filePath in generatedFiles)
@@ -65,7 +65,7 @@ public sealed class ChartExporterTests
 
             var generatedFiles = ChartExporter.GenerateChartsFromCsv(csvPath, chartsDir);
 
-            generatedFiles.Should().HaveCount(5);
+            generatedFiles.Should().HaveCount(6);
             generatedFiles.Should().OnlyContain(path => File.Exists(path));
         }
         finally
@@ -103,6 +103,32 @@ public sealed class ChartExporterTests
 
             act.Should().Throw<InvalidDataException>()
                 .WithMessage("*WallTimeMs*");
+        }
+        finally
+        {
+            DeleteIfExists(tempDir);
+        }
+    }
+
+    [Fact]
+    public void GenerateChartsFromCsv_ShouldThrowInvalidDataException_WhenRowIsTruncated()
+    {
+        var tempDir = CreateTempDir();
+        var csvPath = Path.Combine(tempDir, "truncated.csv");
+        var chartsDir = Path.Combine(tempDir, "charts");
+
+        try
+        {
+            File.WriteAllLines(csvPath,
+            [
+                ValidHeader,
+                "noop,1,600.00"
+            ]);
+
+            Action act = () => ChartExporter.GenerateChartsFromCsv(csvPath, chartsDir);
+
+            act.Should().Throw<InvalidDataException>()
+                .WithMessage("*line 2*");
         }
         finally
         {
