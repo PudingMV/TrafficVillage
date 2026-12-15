@@ -14,6 +14,14 @@ try
 {
     ParsedCliArgs parsedArgs = ParseArguments(args);
 
+    if (!string.IsNullOrWhiteSpace(parsedArgs.PlotCsvPath))
+    {
+        string outDir = parsedArgs.Options.OutputCsvPath ?? Path.Combine(Path.GetDirectoryName(parsedArgs.PlotCsvPath) ?? ".", "charts");
+        var files = AppOrchestrator.GenerateChartsFromCsv(parsedArgs.PlotCsvPath, outDir);
+        Console.WriteLine($"Generated {files.Count} charts in: {outDir}");
+        return 0;
+    }
+
     if (parsedArgs.RunTrain)
     {
         string modelPath = parsedArgs.Options.ModelPath ?? "rl-policy.json";
@@ -123,6 +131,7 @@ static ParsedCliArgs ParseArguments(string[] args)
     string? outputCsvPath = null;
     string? modelPath = null;
     bool runExperiment = false;
+    string? plotCsvPath = null;
     bool runTrain = false;
     int episodes = 50;
     int seeds = 5;
@@ -191,6 +200,11 @@ static ParsedCliArgs ParseArguments(string[] args)
                 runExperiment = true;
                 break;
 
+            case "--plot":
+            case "-p":
+                plotCsvPath = RequireValue();
+                break;
+
             case "--train":
                 runTrain = true;
                 break;
@@ -239,6 +253,7 @@ static ParsedCliArgs ParseArguments(string[] args)
             ModelPath: modelPath,
             DemandScale: demandScale),
         RunExperiment: runExperiment,
+        PlotCsvPath: plotCsvPath,
         RunTrain: runTrain,
         Episodes: episodes,
         Seeds: seeds
@@ -283,7 +298,8 @@ static void PrintHelp()
           -t, --duration <seconds>  Simulation duration in seconds / 1s ticks (default: 100)
           -o, --out <path>          Append summary metrics to a CSV file
           -h, --help                Show this help message
-          -e, --experiment          Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)
+          -e, --experiment <path>   Runs batch experiment for all controllers on seeds 1-5 (ignores -c and -s)
+          -p, --plot <csv-path>     Creates a plot from existing csv file (use --out to set output directory)
           --train                   Train the RL controller and save weights to --model (default: rl-policy.json)
           --episodes <int>          Number of training episodes for --train (default: 50)
           --model <path>            Path to RL policy JSON file for --train or --controller rl
@@ -326,4 +342,4 @@ static void PrintExperimentSummary(IReadOnlyList<TrafficVillage.Metrics.Experime
     }
 }
 
-file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment, bool RunTrain, int Episodes, int Seeds);
+file sealed record ParsedCliArgs(CliOptions Options, bool RunExperiment, string? PlotCsvPath, bool RunTrain, int Episodes, int Seeds);

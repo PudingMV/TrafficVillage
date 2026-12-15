@@ -202,4 +202,7 @@ public sealed class AppOrchestrator
         var runResult = new ExperimentRunResult(controllerName, result, wallTime);
         ExperimentRunner.ExportToCsv(path, [runResult], append: true);
     }
+
+    public static IReadOnlyList<string> GenerateChartsFromCsv(string csvPath, string outputDirectory) =>
+        ChartExporter.GenerateChartsFromCsv(csvPath, outputDirectory);
 }
